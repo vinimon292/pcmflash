@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "packageVersion": "2026.08.31",
+  "sourceUri": "TODO-origem-definida-sem-autenticacao",
+  "minFreeDiskBytes": 2147483648,
+  "downloadTimeoutSeconds": 600,
+  "installTimeoutSeconds": 600,
+  "components": [
+    {
+      "id": "grd",
+      "displayName": "Guardant Drivers",
+      "file": "GrdDrivers.exe",
+      "sha256": "6e1bad895d4ec3c0b6bd76f8325a1dca165da303a6a14d79892c6b1aa410f94e",
+      "order": 1,
+      "requiredFor": ["tactrix", "scanmatik", "both"],
+      "installer": {
+        "kind": "burn",
+        "silentArgs": ["/quiet", "/norestart"],
+        "repairArgs": ["/repair", "/quiet", "/norestart"],
+        "successExitCodes": [0, 3010],
+        "rebootExitCodes": [3010]
+      },
+      "detect": [
+        { "type": "driver", "originalName": "grdusb.inf" },
+        { "type": "driver", "originalName": "grdkey.inf" }
+      ],
+      "validate": [
+        { "type": "driver", "originalName": "grdusb.inf" },
+        { "type": "driver", "originalName": "grdkey.inf" },
+        { "type": "file", "path": "C:\\Windows\\System32\\drivers\\grdusb.sys" },
+        { "type": "file", "path": "C:\\Windows\\System32\\drivers\\grdkey.sys" }
+      ],
+      "uninstall": {
+        "kind": "exe",
+        "path": "C:\\ProgramData\\Package Cache\\{274b8b38-eb1e-498e-9cff-9d1141a0b277}\\GrdDrivers.exe",
+        "args": ["/uninstall", "/quiet"]
+      },
+      "pnpDevices": [
+        { "hardwareId": "USB\\VID_0A89&PID_0009", "optional": true }
+      ]
+    },
+    {
+      "id": "scanmatik",
+      "displayName": "Scanmatik setup",
+      "file": "Scanmatik_2.21.21_Setup.exe",
+      "sha256": "419f9b63bd3cca64e656286607672a9ac9bd74ae2cb2728888b318550680d02b",
+      "order": 2,
+      "requiredFor": ["scanmatik", "both"],
+      "installPath": "C:\\Program Files (x86)\\Scanmatik",
+      "installer": {
+        "kind": "inno",
+        "silentArgs": ["/SP-", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
+        "successExitCodes": [0],
+        "rebootExitCodes": [3010]
+      },
+      "detect": [
+        { "type": "j2534", "vendor": "Scanmatik - SM2 USB" },
+        { "type": "file", "path": "C:\\Program Files (x86)\\Scanmatik\\smj2534.dll" }
+      ],
+      "validate": [
+        { "type": "j2534", "vendor": "Scanmatik - SM2 USB" },
+        { "type": "driver", "originalName": "smusb.inf" },
+        { "type": "file", "path": "C:\\Program Files (x86)\\Scanmatik\\smj2534.dll" }
+      ],
+      "uninstall": {
+        "kind": "exe",
+        "path": "C:\\Program Files (x86)\\Scanmatik\\unins000.exe",
+        "args": ["/SILENT"]
+      },
+      "pnpDevices": [
+        { "hardwareId": "USB\\VID_20A2&PID_0001", "optional": true }
+      ]
+    },
+    {
+      "id": "tactrix",
+      "displayName": "Openport2 setup",
+      "file": "openport2_setup_1024820.exe",
+      "sha256": "9e51d8706ad1dd7cc40c86aa633834b83c9184034df86a4fb0f5af73e6d85d89",
+      "order": 2,
+      "requiredFor": ["tactrix", "both"],
+      "installer": {
+        "kind": "nsis",
+        "silentArgs": ["/S"],
+        "successExitCodes": [0],
+        "rebootExitCodes": [3010]
+      },
+      "detect": [
+        { "type": "j2534", "vendor": "Tactrix Inc. - OpenPort 2.0 J2534 ISO/CAN/VPW/PWM" },
+        { "type": "file", "path": "C:\\WINDOWS\\SysWOW64\\op20pt32.dll" }
+      ],
+      "validate": [
+        { "type": "j2534", "vendor": "Tactrix Inc. - OpenPort 2.0 J2534 ISO/CAN/VPW/PWM" },
+        { "type": "driver", "originalName": "openport2.inf" },
+        { "type": "file", "path": "C:\\WINDOWS\\SysWOW64\\op20pt32.dll" }
+      ],
+      "uninstall": {
+        "kind": "exe",
+        "path": "C:\\Program Files (x86)\\OpenECU\\OpenPort 2.0\\uninstall.exe",
+        "args": ["/S"]
+      },
+      "pnpDevices": [
+        { "hardwareId": "USB\\VID_0403&PID_CC4D", "optional": true }
+      ]
+    },
+    {
+      "id": "pcmflash",
+      "displayName": "PCMflash",
+      "file": "pcmflash-1.2.0.exe",
+      "sha256": "fcd910520385ec34d09e18de246b18623a918672bf4fac7a5ebd2cef024092e7",
+      "order": 3,
+      "requiredFor": ["tactrix", "scanmatik", "both"],
+      "installPath": "C:\\Program Files (x86)\\PCMflash",
+      "installer": {
+        "kind": "inno",
+        "silentArgs": ["/SP-", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
+        "successExitCodes": [0],
+        "rebootExitCodes": [3010]
+      },
+      "detect": [
+        { "type": "file", "path": "C:\\Program Files (x86)\\PCMflash\\PCMflash.exe", "minVersion": "1.2.0.0" }
+      ],
+      "validate": [
+        { "type": "file", "path": "C:\\Program Files (x86)\\PCMflash\\PCMflash.exe", "minVersion": "1.2.0.0" }
+      ],
+      "uninstall": {
+        "kind": "exe",
+        "path": "C:\\Program Files (x86)\\PCMflash\\unins000.exe",
+        "args": ["/SILENT"]
+      }
+    }
+  ]
+}

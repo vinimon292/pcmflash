@@ -1,0 +1,87 @@
+PASSO A PASSO - Kit PCMflash (clientes)
+========================================
+
+O que este kit instala
+- Driver Guardant (licenca)
+- Driver da interface (Scanmatik SM-2 e/ou Tactrix OpenPort 2.0)
+- PCMflash 1.2.0 (abre sempre como administrador)
+
+Nao misture arquivos de kits antigos. Use sempre este ZIP completo.
+
+
+1) No PC do cliente
+-------------------
+- Copie o arquivo pcmflash-kit.zip para o computador.
+- Clique com o botao direito no ZIP -> Extrair tudo...
+- Extraia para:  C:\pcmflash-kit
+  (ao terminar deve existir C:\pcmflash-kit\iniciar-kit.cmd)
+
+No seu proprio PC pode rodar o kit da pasta do projeto; o
+iniciar-kit.cmd usa o installer.ps1 (nao o .exe antigo).
+No cliente: extraia o ZIP em C:\pcmflash-kit e rode de la.
+
+Se o Windows criar C:\pcmflash-kit\pcmflash-kit\  (pasta dentro de pasta),
+mova o conteudo para C:\pcmflash-kit\ e apague a pasta extra.
+
+
+2) Executar a instalacao
+------------------------
+- Abra C:\pcmflash-kit no Explorador (nao de dentro do ZIP).
+- Clique DUAS vezes em iniciar-kit.cmd
+  (ou botao direito -> Executar como administrador)
+- Aceite o UAC: clique em SIM.
+
+A primeira janela preta pode fechar na hora. Isso e normal.
+Uma SEGUNDA janela deve abrir e ficar na tela, com o texto
+"Pasta do kit" e depois a lista da interface.
+
+Se as duas janelas fecharem e nao aparecer nada:
+- voce clicou NAO no UAC, ou o UAC ficou atras de outra janela
+- olhe a barra de tarefas por um escudo / "Controle de conta de usuario"
+
+Se aparecer "O Windows protegeu o computador":
+- Clique em Mais informacoes -> Executar assim mesmo
+  (na primeira vez; o proprio kit registra o certificado da oficina)
+
+
+3) Escolher a interface
+-----------------------
+Na lista, selecione UMA opcao e clique Continuar:
+
+- Scanmatik (SM-2 USB)     = a maioria dos PCs
+- Tactrix (OpenPort 2.0)   = so se usar Tactrix
+- Ambos                    = so se o PC usa as DUAS interfaces
+
+Espere terminar. No final aparece === SUMARIO ===
+- INSTALLED = instalou agora
+- SKIPPED   = ja estava no PC (normal)
+
+A janela pede Enter para fechar.
+
+
+4) Conferir
+-----------
+- Conecte a interface USB.
+- Abra o PCMflash (vai pedir administrador: isso e correto).
+- A interface deve aparecer na lista do programa.
+
+
+Se der erro
+-----------
+Codigo 10  = nao rodou como administrador. Repita o passo 2.
+Codigo 21  = arquivo da pasta packages esta errado. Extraia o ZIP de novo
+             por cima de C:\pcmflash-kit (nao copie um exe solto).
+Codigo 12  = manifesto nao encontrado. A pasta tem que ser C:\pcmflash-kit
+             com manifest.json e packages\ lado a lado.
+
+Log da instalacao:
+C:\ProgramData\OficinaBinaria\pcmflash-setup\
+
+Duvida: envie o arquivo de log mais recente dessa pasta.
+
+
+Nao faca
+--------
+- Nao rode scripts da pasta Documents de outro usuario (ex.: C:\Users\bina1\...).
+- Nao use PowerShell para "montar o kit" no cliente.
+- Nao troque so um .exe antigo no packages; recopie o ZIP inteiro.

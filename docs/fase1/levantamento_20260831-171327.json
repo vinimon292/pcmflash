@@ -1,0 +1,608 @@
+﻿{
+    "timestamp":  "2026-08-31T17:13:25",
+    "files":  [
+                  {
+                      "path":  "C:\\Program Files (x86)\\PCMflash\\PCMflash.exe",
+                      "version":  "1.4.8.0",
+                      "companyName":  "IP Vdovikin Oleg Igorevich"
+                  },
+                  {
+                      "path":  "C:\\Windows\\System32\\drivers\\grdusb.sys",
+                      "version":  "7, 0, 206, 0 built by: WinDDK",
+                      "companyName":  "Aktiv Co."
+                  },
+                  {
+                      "path":  "C:\\Windows\\System32\\drivers\\grdkey.sys",
+                      "version":  "7, 0, 206, 0 built by: WinDDK",
+                      "companyName":  "Aktiv Co."
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Documents\\MEGA\\CD PCM Flash\\GrdDrivers.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  12707840
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Documents\\MEGA\\PCMFLASH\\GrdDrivers.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  12839424
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Documents\\MEGA\\CD PCM Flash\\Scanmatik_2.21.2beta31_Setup.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  14990336
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Documents\\MEGA\\Scanmatik_2.21.22_Setup.exe\\Scanmatik_2.21.22_Setup.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  23319040
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Documents\\MEGA\\CD PCM Flash\\PCMflash1.194\\pcmflash194.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  3708480
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Documents\\MEGA\\CD PCM Flash\\PCMflash1.195\\pcmflash195.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  6120784
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Documents\\MEGA\\CD PCM Flash\\PCMflash1.20\\pcmflash120.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  7137368
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Documents\\MEGA\\PCMFLASH\\pcmflash-1.2.0.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  12826624
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Downloads\\Scanmatik_2.21.21_Setup.exe\\Scanmatik_2.21.21_Setup.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  23180288
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Downloads\\pcmflash\\pcmflash-1.4.7.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  17184256
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Downloads\\pcmflash-1.4.7-2\\pcmflash-1.4.7-2.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  17188864
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Downloads\\pcmflash-1.4.8\\pcmflash-1.4.8.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  17410560
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Downloads\\openport2_setup_1024820 (1).exe",
+                      "isInstallerCandidate":  true,
+                      "size":  6419968
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Downloads\\openport2_setup_1024820 (2).exe",
+                      "isInstallerCandidate":  true,
+                      "size":  6419968
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Downloads\\openport2_setup_1024820.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  6419968
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Downloads\\openport2_setup_1024820 (1).exe",
+                      "isInstallerCandidate":  true,
+                      "size":  6419968
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Downloads\\openport2_setup_1024820 (2).exe",
+                      "isInstallerCandidate":  true,
+                      "size":  6419968
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Downloads\\openport2_setup_1024820.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  6419968
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Desktop\\PCMFLASH\\GrdDrivers.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  12839424
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Desktop\\PCMFLASH\\pcmflash-1.2.0.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  12826624
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Desktop\\PCMFLASH\\openport2_setup_1024820 tactrix.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  6419968
+                  },
+                  {
+                      "path":  "C:\\Users\\bina1\\Desktop\\PCMFLASH\\openport2_setup_1024820 tactrix.exe",
+                      "isInstallerCandidate":  true,
+                      "size":  6419968
+                  }
+              ],
+    "services":  [
+                     {
+                         "status":  "Stopped",
+                         "name":  "WpcMonSvc",
+                         "displayName":  "Controles dos Pais"
+                     }
+                 ],
+    "j2534":  [
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - MaxiFlash Bluetooth",
+                      "name":  "MaxiFlash Bluetooth",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\MFBT432.DLL"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - MaxiFlash Elite/Pro",
+                      "name":  "MaxiFlash Elite/Pro",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\CFJW432.DLL"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - MaxiFlash JVCI",
+                      "name":  "MaxiFlash JVCI",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\JVCI432.DLL"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - MaxiFlash JVCI+",
+                      "name":  "MaxiFlash JVCI+",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\JVCIPLUS432.DLL"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - MaxiFlash LVCI",
+                      "name":  "MaxiFlash LVCI",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\LVCI432.dll"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - MaxiFlash VCI",
+                      "name":  "MaxiFlash VCI",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\VCI432.DLL"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - MaxiFlash VCI2",
+                      "name":  "MaxiFlash VCI2",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\VCI2432.dll"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - MaxiFlash VCMI",
+                      "name":  "MaxiFlash VCMI",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\VCMI432.DLL"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - MaxiFlash VCMI2",
+                      "name":  "MaxiFlash VCMI2",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\VCMI2432.dll"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - MaxiFlash XLink",
+                      "name":  "MaxiFlash XLink",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\XLINK432.dll"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - MaxiFlashLVCI",
+                      "name":  "MaxiFlashLVCI",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\VCIBTBOXSG432.dll"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - V1FLASH",
+                      "name":  "V1FLASH",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\V1FLASH432.dll"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Autel Intelligent Tech Inc. - V200",
+                      "name":  "V200",
+                      "functionLibrary":  "C:\\Windows\\SysWOW64\\VCIV200432.dll"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Scanmatik - SM2 USB",
+                      "name":  "SM2 USB",
+                      "functionLibrary":  "C:\\Program Files (x86)\\Scanmatik\\smj2534.dll"
+                  },
+                  {
+                      "dllExists":  true,
+                      "vendor":  "Tactrix Inc. - OpenPort 2.0 J2534 ISO/CAN/VPW/PWM",
+                      "name":  "OpenPort 2.0 J2534 ISO/CAN/VPW/PWM",
+                      "functionLibrary":  "C:\\WINDOWS\\SysWOW64\\op20pt32.dll"
+                  }
+              ],
+    "drivers":  [
+                    {
+                        "className":  "GuardantDongles",
+                        "originalName":  "grdkey.inf",
+                        "providerName":  "Aktiv Company"
+                    },
+                    {
+                        "className":  "GuardantDongles",
+                        "originalName":  "grdusb.inf",
+                        "providerName":  "Aktiv Company"
+                    },
+                    {
+                        "className":  "VehiclePassThru",
+                        "originalName":  "openport2.inf",
+                        "providerName":  "Tactrix Inc."
+                    },
+                    {
+                        "className":  "SCANMATIK",
+                        "originalName":  "smusb.inf",
+                        "providerName":  "Scanmatik"
+                    }
+                ],
+    "pnp":  [
+                {
+                    "problem":  0,
+                    "class":  "GuardantDongles",
+                    "friendlyName":  "Guardant Code",
+                    "hardwareId":  [
+                                       "USB\\VID_0A89\u0026PID_0009\u0026REV_0100",
+                                       "USB\\VID_0A89\u0026PID_0009"
+                                   ],
+                    "instanceId":  "USB\\VID_0A89\u0026PID_0009\\8\u002629281DF9\u00260\u00261",
+                    "status":  "OK"
+                },
+                {
+                    "problem":  45,
+                    "class":  "GuardantDongles",
+                    "friendlyName":  "Guardant Code",
+                    "hardwareId":  [
+                                       "USB\\VID_0A89\u0026PID_0009\u0026REV_0100",
+                                       "USB\\VID_0A89\u0026PID_0009"
+                                   ],
+                    "instanceId":  "USB\\VID_0A89\u0026PID_0009\\8\u002629281DF9\u00260\u00262",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "GuardantDongles",
+                    "friendlyName":  "Guardant Code",
+                    "hardwareId":  [
+                                       "USB\\VID_0A89\u0026PID_0009\u0026REV_0100",
+                                       "USB\\VID_0A89\u0026PID_0009"
+                                   ],
+                    "instanceId":  "USB\\VID_0A89\u0026PID_0009\\8\u002629281DF9\u00260\u00263",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "USB",
+                    "friendlyName":  "USB Serial Converter",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_6001\u0026REV_0600",
+                                       "USB\\VID_0403\u0026PID_6001"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_6001\\A50285BI",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "GuardantDongles",
+                    "friendlyName":  "Guardant Code",
+                    "hardwareId":  [
+                                       "USB\\VID_0A89\u0026PID_0009\u0026REV_0100",
+                                       "USB\\VID_0A89\u0026PID_0009"
+                                   ],
+                    "instanceId":  "USB\\VID_0A89\u0026PID_0009\\7\u002686FFCF2\u00260\u00261",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "GuardantDongles",
+                    "friendlyName":  "Guardant Code",
+                    "hardwareId":  [
+                                       "USB\\VID_0A89\u0026PID_0009\u0026REV_0100",
+                                       "USB\\VID_0A89\u0026PID_0009"
+                                   ],
+                    "instanceId":  "USB\\VID_0A89\u0026PID_0009\\7\u002686FFCF2\u00260\u00263",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "USB",
+                    "friendlyName":  "USB Serial Converter",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_6001\u0026REV_0600",
+                                       "USB\\VID_0403\u0026PID_6001"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_6001\\8\u002629281DF9\u00260\u00261",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "USB",
+                    "friendlyName":  "USB Serial Converter",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_6001\u0026REV_0600",
+                                       "USB\\VID_0403\u0026PID_6001"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_6001\\6\u00261FF8B909\u00260\u002613",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "Ports",
+                    "friendlyName":  "USB Serial Port (COM4)",
+                    "hardwareId":  "FTDIBUS\\COMPORT\u0026VID_0403\u0026PID_6001",
+                    "instanceId":  "FTDIBUS\\VID_0403+PID_6001+ST10FLSHA\\0000",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "USB",
+                    "friendlyName":  "USB Serial Converter",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_6001\u0026REV_0600",
+                                       "USB\\VID_0403\u0026PID_6001"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_6001\\7\u002686FFCF2\u00260\u00261",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "USB",
+                    "friendlyName":  "USB Serial Converter",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_6001\u0026REV_0600",
+                                       "USB\\VID_0403\u0026PID_6001"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_6001\\7\u002686FFCF2\u00260\u00262",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "USB",
+                    "friendlyName":  "USB Serial Converter",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_6001\u0026REV_0600",
+                                       "USB\\VID_0403\u0026PID_6001"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_6001\\7\u002686FFCF2\u00260\u00264",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "VehiclePassThru",
+                    "friendlyName":  "Tactrix Openport 2.0 J2534 Vehicle Interface",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_CC4D\u0026REV_0100",
+                                       "USB\\VID_0403\u0026PID_CC4D"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_CC4D\\TAHJALXT",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "USB",
+                    "friendlyName":  "USB Serial Converter",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_6001\u0026REV_0600",
+                                       "USB\\VID_0403\u0026PID_6001"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_6001\\171213",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "Ports",
+                    "friendlyName":  "USB Serial Port (COM4)",
+                    "hardwareId":  "FTDIBUS\\COMPORT\u0026VID_0403\u0026PID_6001",
+                    "instanceId":  "FTDIBUS\\VID_0403+PID_6001+171213A\\0000",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "GuardantDongles",
+                    "friendlyName":  "Guardant Code",
+                    "hardwareId":  [
+                                       "USB\\VID_0A89\u0026PID_0009\u0026REV_0100",
+                                       "USB\\VID_0A89\u0026PID_0009"
+                                   ],
+                    "instanceId":  "USB\\VID_0A89\u0026PID_0009\\7\u00261D49EE7E\u00260\u00264",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "GuardantDongles",
+                    "friendlyName":  "Guardant Code",
+                    "hardwareId":  [
+                                       "USB\\VID_0A89\u0026PID_0009\u0026REV_0100",
+                                       "USB\\VID_0A89\u0026PID_0009"
+                                   ],
+                    "instanceId":  "USB\\VID_0A89\u0026PID_0009\\8\u0026166E6D54\u00260\u00261",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "GuardantDongles",
+                    "friendlyName":  "Guardant Code",
+                    "hardwareId":  [
+                                       "USB\\VID_0A89\u0026PID_0009\u0026REV_0100",
+                                       "USB\\VID_0A89\u0026PID_0009"
+                                   ],
+                    "instanceId":  "USB\\VID_0A89\u0026PID_0009\\8\u0026166E6D54\u00260\u00262",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "GuardantDongles",
+                    "friendlyName":  "Guardant Code",
+                    "hardwareId":  [
+                                       "USB\\VID_0A89\u0026PID_0009\u0026REV_0100",
+                                       "USB\\VID_0A89\u0026PID_0009"
+                                   ],
+                    "instanceId":  "USB\\VID_0A89\u0026PID_0009\\8\u0026166E6D54\u00260\u00263",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "GuardantDongles",
+                    "friendlyName":  "Guardant Code",
+                    "hardwareId":  [
+                                       "USB\\VID_0A89\u0026PID_0009\u0026REV_0100",
+                                       "USB\\VID_0A89\u0026PID_0009"
+                                   ],
+                    "instanceId":  "USB\\VID_0A89\u0026PID_0009\\8\u0026166E6D54\u00260\u00264",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "USB",
+                    "friendlyName":  "USB Serial Converter",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_6001\u0026REV_0600",
+                                       "USB\\VID_0403\u0026PID_6001"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_6001\\ST10FLSH",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "SCANMATIK",
+                    "friendlyName":  "Scanmatik SM-2",
+                    "hardwareId":  [
+                                       "USB\\VID_20A2\u0026PID_0001\u0026REV_0100",
+                                       "USB\\VID_20A2\u0026PID_0001"
+                                   ],
+                    "instanceId":  "USB\\VID_20A2\u0026PID_0001\\8\u0026166E6D54\u00260\u00263",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "Ports",
+                    "friendlyName":  "USB Serial Port (COM1)",
+                    "hardwareId":  "FTDIBUS\\COMPORT\u0026VID_0403\u0026PID_6001",
+                    "instanceId":  "FTDIBUS\\VID_0403+PID_6001+A50285BIA\\0000",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  null,
+                    "friendlyName":  null,
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_CC4D\u0026REV_0100",
+                                       "USB\\VID_0403\u0026PID_CC4D"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_CC4D\\8\u0026166E6D54\u00260\u00263",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "USB",
+                    "friendlyName":  "USB Serial Converter",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_6001\u0026REV_0600",
+                                       "USB\\VID_0403\u0026PID_6001"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_6001\\8\u0026166E6D54\u00260\u00261",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "USB",
+                    "friendlyName":  "USB Serial Converter",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_6001\u0026REV_0600",
+                                       "USB\\VID_0403\u0026PID_6001"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_6001\\8\u0026166E6D54\u00260\u00262",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "USB",
+                    "friendlyName":  "USB Serial Converter",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_6001\u0026REV_0600",
+                                       "USB\\VID_0403\u0026PID_6001"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_6001\\8\u0026166E6D54\u00260\u00263",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "USB",
+                    "friendlyName":  "USB Serial Converter",
+                    "hardwareId":  [
+                                       "USB\\VID_0403\u0026PID_6001\u0026REV_0600",
+                                       "USB\\VID_0403\u0026PID_6001"
+                                   ],
+                    "instanceId":  "USB\\VID_0403\u0026PID_6001\\8\u0026166E6D54\u00260\u00264",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "SCANMATIK",
+                    "friendlyName":  "Scanmatik SM-2",
+                    "hardwareId":  [
+                                       "USB\\VID_20A2\u0026PID_0001\u0026REV_0100",
+                                       "USB\\VID_20A2\u0026PID_0001"
+                                   ],
+                    "instanceId":  "USB\\VID_20A2\u0026PID_0001\\2\u002678738E6\u00260\u00261",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  45,
+                    "class":  "SCANMATIK",
+                    "friendlyName":  "Scanmatik SM-2",
+                    "hardwareId":  [
+                                       "USB\\VID_20A2\u0026PID_0001\u0026REV_0100",
+                                       "USB\\VID_20A2\u0026PID_0001"
+                                   ],
+                    "instanceId":  "USB\\VID_20A2\u0026PID_0001\\2\u002678738E6\u00260\u00269",
+                    "status":  "Unknown"
+                },
+                {
+                    "problem":  0,
+                    "class":  "GuardantDongles",
+                    "friendlyName":  "Guardant SP",
+                    "hardwareId":  "root\\grdkey",
+                    "instanceId":  "ROOT\\GUARDANTDONGLES\\0000",
+                    "status":  "OK"
+                }
+            ],
+    "uninstall":  [
+                      {
+                          "quietUninstallString":  "\"C:\\Program Files (x86)\\Scanmatik\\unins000.exe\" /SILENT",
+                          "displayName":  "Scanmatik version 2.21.21",
+                          "publisher":  "Scanmatik, LLC",
+                          "displayVersion":  "2.21.21",
+                          "registryPath":  "Microsoft.PowerShell.Core\\Registry::HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Scanmatik_is1",
+                          "uninstallString":  "\"C:\\Program Files (x86)\\Scanmatik\\unins000.exe\""
+                      },
+                      {
+                          "quietUninstallString":  "\"C:\\ProgramData\\Package Cache\\{274b8b38-eb1e-498e-9cff-9d1141a0b277}\\GrdDrivers.exe\" /uninstall /quiet",
+                          "displayName":  "Guardant Drivers",
+                          "publisher":  "Aktiv Co.",
+                          "displayVersion":  "7.0.306.0",
+                          "registryPath":  "Microsoft.PowerShell.Core\\Registry::HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{274b8b38-eb1e-498e-9cff-9d1141a0b277}",
+                          "uninstallString":  "\"C:\\ProgramData\\Package Cache\\{274b8b38-eb1e-498e-9cff-9d1141a0b277}\\GrdDrivers.exe\"  /uninstall"
+                      },
+                      {
+                          "quietUninstallString":  "\"C:\\Program Files (x86)\\PCMflash\\unins000.exe\" /SILENT",
+                          "displayName":  "PCMflash",
+                          "publisher":  "Oleg Vdovikin",
+                          "displayVersion":  "1.4.8",
+                          "registryPath":  "Microsoft.PowerShell.Core\\Registry::HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{98E986CB-0BA0-4498-BFF4-EBD7A83BDD19}_is1",
+                          "uninstallString":  "\"C:\\Program Files (x86)\\PCMflash\\unins000.exe\""
+                      }
+                  ]
+}

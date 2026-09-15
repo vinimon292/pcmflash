@@ -1,0 +1,162 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://oficinabinaria.local/pcmflash/manifest.schema.json",
+  "title": "PCMflash Installer Manifest",
+  "description": "Contrato de pacotes e predicados para installer.ps1",
+  "type": "object",
+  "required": ["schemaVersion", "packageVersion", "sourceUri", "components"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "packageVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceUri": {
+      "type": "string",
+      "minLength": 1
+    },
+    "minFreeDiskBytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "downloadTimeoutSeconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "installTimeoutSeconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/component" }
+    }
+  },
+  "definitions": {
+    "component": {
+      "type": "object",
+      "required": [
+        "id",
+        "displayName",
+        "file",
+        "sha256",
+        "order",
+        "requiredFor",
+        "installer",
+        "detect",
+        "validate",
+        "uninstall"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["grd", "scanmatik", "tactrix", "pcmflash"]
+        },
+        "displayName": { "type": "string" },
+        "file": { "type": "string" },
+        "sha256": { "type": "string" },
+        "order": { "type": "integer", "minimum": 1 },
+        "requiredFor": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["tactrix", "scanmatik", "both"]
+          },
+          "minItems": 1
+        },
+        "installer": { "$ref": "#/definitions/installer" },
+        "detect": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/predicate" }
+        },
+        "validate": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/predicate" }
+        },
+        "uninstall": { "$ref": "#/definitions/uninstall" },
+        "pnpDevices": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/pnpDevice" }
+        },
+        "driverInf": { "type": "string" },
+        "installPath": { "type": "string" },
+        "installTimeoutSeconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "installer": {
+      "type": "object",
+      "required": ["kind", "silentArgs", "successExitCodes", "rebootExitCodes"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["inno", "nsis", "msi", "installshield", "inf", "burn", "unknown", "TODO"]
+        },
+        "silentArgs": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "repairArgs": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "successExitCodes": {
+          "type": "array",
+          "items": { "type": "integer" }
+        },
+        "rebootExitCodes": {
+          "type": "array",
+          "items": { "type": "integer" }
+        }
+      }
+    },
+    "predicate": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["registry", "file", "service", "driver", "j2534", "TODO"]
+        },
+        "path": { "type": "string" },
+        "name": { "type": "string" },
+        "expectedValue": { "type": "string" },
+        "minVersion": { "type": "string" },
+        "state": { "type": "string" },
+        "originalName": { "type": "string" },
+        "providerName": { "type": "string" },
+        "vendor": { "type": "string" }
+      }
+    },
+    "uninstall": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["exe", "msi", "command", "TODO"]
+        },
+        "path": { "type": "string" },
+        "args": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "productCode": { "type": "string" },
+        "command": { "type": "string" }
+      }
+    },
+    "pnpDevice": {
+      "type": "object",
+      "required": ["hardwareId"],
+      "properties": {
+        "hardwareId": { "type": "string" },
+        "optional": { "type": "boolean", "default": true }
+      }
+    }
+  }
+}

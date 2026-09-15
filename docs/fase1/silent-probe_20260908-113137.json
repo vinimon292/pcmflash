@@ -1,0 +1,64 @@
+﻿{
+    "hashes":  {
+                   "Scanmatik_2.21.21_Setup.exe":  "419f9b63bd3cca64e656286607672a9ac9bd74ae2cb2728888b318550680d02b",
+                   "pcmflash-1.4.8.exe":  "f8dcaae61f0635b195637e9800872011c61e509e998d9a5d79688d1c63e0398b",
+                   "openport2_setup_1024820.exe":  "9e51d8706ad1dd7cc40c86aa633834b83c9184034df86a4fb0f5af73e6d85d89",
+                   "GrdDrivers.exe":  "6e1bad895d4ec3c0b6bd76f8325a1dca165da303a6a14d79892c6b1aa410f94e"
+               },
+    "strings":  {
+                    "Scanmatik_2.21.21_Setup.exe":  {
+                                                        "args":  [
+                                                                     "/DIR=",
+                                                                     "/LOG",
+                                                                     "/NORESTART",
+                                                                     "/SILENT",
+                                                                     "/SP-",
+                                                                     "/SUPPRESSMSGBOXES",
+                                                                     "/VERYSILENT"
+                                                                 ],
+                                                        "motor":  [
+                                                                      "Inno Setup Setup Data (5.5.7) (u)"
+                                                                  ]
+                                                    },
+                    "pcmflash-1.4.8.exe":  {
+                                               "args":  [
+                                                            "/DIR=",
+                                                            "/LOG",
+                                                            "/NORESTART",
+                                                            "/SILENT",
+                                                            "/SP-",
+                                                            "/SUPPRESSMSGBOXES",
+                                                            "/VERYSILENT"
+                                                        ],
+                                               "motor":  [
+                                                             "Inno Setup Setup Data (5.5.7)"
+                                                         ]
+                                           },
+                    "openport2_setup_1024820.exe":  {
+                                                        "args":  [
+                                                                     "/log"
+                                                                 ],
+                                                        "motor":  [
+                                                                      "Nullsoft"
+                                                                  ]
+                                                    },
+                    "GrdDrivers.exe":  {
+                                           "args":  [
+                                                        "/log",
+                                                        "/norestart",
+                                                        "/passive",
+                                                        "/quiet",
+                                                        "/repair",
+                                                        "/uninstall",
+                                                        "-quiet",
+                                                        "-repair",
+                                                        "-uninstall"
+                                                    ],
+                                           "motor":  [
+                                                         "Burn v",
+                                                         "WixBurn",
+                                                         "wixburn"
+                                                     ]
+                                       }
+                }
+}

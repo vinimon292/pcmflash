@@ -1,0 +1,18 @@
+# Kit montado e instaladores de terceiros (nao sobem no GitHub)
+pcmflash-kit/
+pcmflash-kit.zip
+packages/*.exe
+pcmflash-setup.exe
+._cache_*
+
+# Certificado privado de assinatura
+*.pfx
+*.p12
+certs/*.pfx
+certs/*.p12
+
+# Logs e lixo local
+*.log
+Thumbs.db
+Desktop.ini
+.DS_Store
