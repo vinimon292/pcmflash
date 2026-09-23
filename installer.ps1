@@ -775,14 +775,754 @@ function Get-SetupKitRoot {
     return (Get-Location).Path
 }
 
-function Set-PcmflashRunAsAdministrator {
-    $exeCandidates = @(
+function Test-CoexistEnabled {
+    param([Parameter(Mandatory = $true)]$Component)
+
+    $flag = Get-ObjectProperty -Object $Component -Name 'coexistWithExisting'
+    return ($flag -eq $true)
+}
+
+function Get-PcmflashShortcutName {
+    param([Parameter(Mandatory = $true)]$Component)
+
+    $name = Get-ObjectProperty -Object $Component -Name 'shortcutName'
+    if ($name -and -not (Test-HasTodoValue -Object $name)) {
+        return [string]$name
+    }
+    return 'PCMflash 1.2.0'
+}
+
+function Get-UninstallRegistryRoots {
+    return @(
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+    )
+}
+
+function Get-AppPathRegistryRoots {
+    return @(
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths',
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths'
+    )
+}
+
+function ConvertTo-LongFilePath {
+    param([Parameter(Mandatory = $false)][string]$Path)
+
+    if (-not $Path) { return $Path }
+    $clean = $Path.Trim().Trim('"').TrimEnd('\')
+    if (-not $clean) { return $Path }
+
+    try {
+        $fso = New-Object -ComObject Scripting.FileSystemObject
+        if (Test-Path -LiteralPath $clean) {
+            $item = Get-Item -LiteralPath $clean -ErrorAction Stop
+            if ($item.PSIsContainer) {
+                return $fso.GetFolder($item.FullName).Path
+            }
+            return $fso.GetFile($item.FullName).Path
+        }
+
+        $parent = Split-Path -Parent $clean
+        $leaf = Split-Path -Leaf $clean
+        if ($parent -and (Test-Path -LiteralPath $parent)) {
+            $longParent = $fso.GetFolder((Get-Item -LiteralPath $parent).FullName).Path
+            return (Join-Path $longParent $leaf)
+        }
+    }
+    catch {
+    }
+
+    return $clean
+}
+
+function Test-PathIsUnder {
+    param(
+        [Parameter(Mandatory = $false)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Parent
+    )
+
+    if (-not $Path -or -not $Parent) { return $false }
+    $left = (ConvertTo-LongFilePath -Path $Path)
+    $right = (ConvertTo-LongFilePath -Path $Parent)
+    if (-not $left -or -not $right) { return $false }
+    $left = $left.TrimEnd('\').ToLowerInvariant()
+    $right = $right.TrimEnd('\').ToLowerInvariant()
+    return ($left -eq $right -or $left.StartsWith($right + '\'))
+}
+
+function Test-UninstallEntryIsOurs {
+    param(
+        [Parameter(Mandatory = $true)]$Component,
+        [Parameter(Mandatory = $false)][string]$InstallLocation,
+        [Parameter(Mandatory = $false)][string]$UninstallString
+    )
+
+    $want = Get-ObjectProperty -Object $Component -Name 'installPath'
+    if (-not $want) { return $false }
+
+    $location = $InstallLocation
+    if ($location) { $location = $location.Trim().Trim('"') }
+    $uninsExe = Get-QuotedExeFromCommand -Raw $UninstallString
+    if (-not $uninsExe -and $UninstallString) { $uninsExe = $UninstallString.Trim().Trim('"') }
+
+    if ($location -and (Test-PathIsUnder -Path $location -Parent $want)) {
+        return $true
+    }
+    if ($uninsExe -and (Test-PathIsUnder -Path $uninsExe -Parent $want)) {
+        return $true
+    }
+    return $false
+}
+
+function Get-SiblingInnoUninstallEntries {
+    param(
+        [Parameter(Mandatory = $true)]$Component,
+        [Parameter(Mandatory = $false)][switch]$OursOnly
+    )
+
+    $installPath = Get-ObjectProperty -Object $Component -Name 'installPath'
+    if (-not $installPath) { return @() }
+    $want = $installPath.TrimEnd('\')
+    $needle = [regex]::Escape($Component.id)
+    $hits = New-Object System.Collections.ArrayList
+
+    foreach ($root in (Get-UninstallRegistryRoots)) {
+        if (-not (Test-Path -LiteralPath $root)) { continue }
+        foreach ($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+            $name = $key.PSChildName
+            if ($name -match '__ob_protect$') { continue }
+
+            $props = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
+            if (-not $props) { continue }
+
+            $display = [string](Get-ObjectProperty -Object $props -Name 'DisplayName')
+            if (-not $display -or $display -notmatch $needle) { continue }
+
+            $location = [string](Get-ObjectProperty -Object $props -Name 'InstallLocation')
+            $unins = [string](Get-ObjectProperty -Object $props -Name 'UninstallString')
+            $isOurs = Test-UninstallEntryIsOurs -Component $Component -InstallLocation $location -UninstallString $unins
+
+            if ($OursOnly -and -not $isOurs) { continue }
+            if (-not $OursOnly -and $isOurs) { continue }
+
+            [void]$hits.Add(@{
+                PSPath          = $key.PSPath
+                KeyName         = $name
+                DisplayName     = $display
+                InstallLocation = $location
+                UninstallString = $unins
+            })
+        }
+    }
+
+    return $hits
+}
+
+function Stop-ComponentProcesses {
+    param(
+        [Parameter(Mandatory = $true)]$Component,
+        [Parameter(Mandatory = $false)][string]$ProcessName = 'PCMflash'
+    )
+
+    $installPath = Get-ObjectProperty -Object $Component -Name 'installPath'
+    if (-not $installPath) { return }
+
+    $want = $installPath.TrimEnd('\')
+    $procs = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.Name -and ($_.Name -match [regex]::Escape($ProcessName)) -and (
+            (Test-PathIsUnder -Path $_.ExecutablePath -Parent $want) -or
+            ($_.CommandLine -and (Test-PathIsUnder -Path $_.CommandLine -Parent $want))
+        )
+    })
+    foreach ($proc in $procs) {
+        Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Encerrando processo da copia isolada: PID $($proc.ProcessId) $($proc.Name)"
+        Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Protect-SiblingInnoInstall {
+    param([Parameter(Mandatory = $true)]$Component)
+
+    $installPath = Get-ObjectProperty -Object $Component -Name 'installPath'
+    Repair-CoexistUninstallKeys -Component $Component
+    $snapshot = @{
+        renamedKeys    = New-Object System.Collections.ArrayList
+        appPathRenames = New-Object System.Collections.ArrayList
+        originalFiles  = New-Object System.Collections.ArrayList
+        shortcutBackups = New-Object System.Collections.ArrayList
+        enabled        = $true
+        installPath    = $installPath
+    }
+
+    $originalCandidates = @(
         'C:\Program Files (x86)\PCMflash\PCMflash.exe',
         'C:\Program Files\PCMflash\PCMflash.exe'
     )
-    $exePaths = @($exeCandidates | Where-Object { Test-Path -LiteralPath $_ })
+    foreach ($exe in $originalCandidates) {
+        if (-not (Test-Path -LiteralPath $exe)) { continue }
+        if ($installPath -and (Test-PathIsUnder -Path $exe -Parent $installPath)) { continue }
+        try {
+            $item = Get-Item -LiteralPath $exe -ErrorAction Stop
+            [void]$snapshot.originalFiles.Add(@{
+                Path        = $exe
+                Length      = [int64]$item.Length
+                LastWrite   = $item.LastWriteTimeUtc.ToString('o')
+                FileVersion = [string]$item.VersionInfo.FileVersion
+            })
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "PCMflash original preservado: $exe (v$($item.VersionInfo.FileVersion), $($item.Length) bytes)"
+        }
+        catch {
+            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao ler PCMflash original $exe : $($_.Exception.Message)"
+        }
+    }
+
+    if ($snapshot.originalFiles.Count -eq 0) {
+        Write-SetupLog -Level 'INFO' -Component $Component.id -Message 'Nenhum PCMflash original encontrado nas pastas padrao; so o 1.2.0 sera instalado.'
+    }
+
+    Backup-PcmflashOriginalShortcuts -Component $Component -Snapshot $snapshot
+
+    foreach ($entry in @(Get-SiblingInnoUninstallEntries -Component $Component)) {
+        $newName = $entry.KeyName + '__ob_protect'
+        try {
+            Rename-Item -LiteralPath $entry.PSPath -NewName $newName -ErrorAction Stop
+            $parent = Split-Path -Parent $entry.PSPath
+            [void]$snapshot.renamedKeys.Add(@{
+                Parent          = $parent
+                OriginalName    = $entry.KeyName
+                ProtectedName   = $newName
+                DisplayName     = $entry.DisplayName
+                InstallLocation = $entry.InstallLocation
+            })
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Inno original oculto durante o setup: $($entry.DisplayName) | $($entry.InstallLocation) | $($entry.KeyName)"
+        }
+        catch {
+            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Nao foi possivel ocultar chave Uninstall $($entry.KeyName): $($_.Exception.Message)"
+        }
+    }
+
+    foreach ($root in (Get-AppPathRegistryRoots)) {
+        $appKey = Join-Path $root 'PCMflash.exe'
+        if (-not (Test-Path -LiteralPath $appKey)) { continue }
+        $newName = 'PCMflash.exe__ob_protect'
+        $target = Join-Path $root $newName
+        try {
+            if (Test-Path -LiteralPath $target) {
+                Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            Rename-Item -LiteralPath $appKey -NewName $newName -ErrorAction Stop
+            [void]$snapshot.appPathRenames.Add(@{
+                Parent        = $root
+                OriginalName  = 'PCMflash.exe'
+                ProtectedName = $newName
+            })
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "App Paths original oculto: $appKey"
+        }
+        catch {
+            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Nao foi possivel ocultar App Paths ${appKey}: $($_.Exception.Message)"
+        }
+    }
+
+    return $snapshot
+}
+
+function Repair-CoexistUninstallKeys {
+    param([Parameter(Mandatory = $true)]$Component)
+
+    $shortcutName = Get-PcmflashShortcutName -Component $Component
+    $needle = [regex]::Escape($Component.id)
+
+    foreach ($root in (Get-UninstallRegistryRoots)) {
+        if (-not (Test-Path -LiteralPath $root)) { continue }
+
+        foreach ($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+            $name = $key.PSChildName
+            if ($name -match '__ob_protect$') { continue }
+
+            $props = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
+            if (-not $props) { continue }
+            $display = [string](Get-ObjectProperty -Object $props -Name 'DisplayName')
+            if (-not $display -or $display -notmatch $needle) { continue }
+
+            $ours = Test-UninstallEntryIsOurs `
+                -Component $Component `
+                -InstallLocation ([string](Get-ObjectProperty -Object $props -Name 'InstallLocation')) `
+                -UninstallString ([string](Get-ObjectProperty -Object $props -Name 'UninstallString'))
+            if (-not $ours) { continue }
+
+            try {
+                Set-ItemProperty -LiteralPath $key.PSPath -Name 'DisplayName' -Value $shortcutName -ErrorAction SilentlyContinue
+                if ($name -ne 'PCMflash120_is1') {
+                    $target = Join-Path $root 'PCMflash120_is1'
+                    if ((Test-Path -LiteralPath $target) -and ($target -ne $key.PSPath)) {
+                        Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
+                    }
+                    Rename-Item -LiteralPath $key.PSPath -NewName 'PCMflash120_is1' -ErrorAction Stop
+                    Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Chave 1.2.0 isolada: $name -> PCMflash120_is1"
+                }
+            }
+            catch {
+                Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao isolar chave 1.2.0 ($name): $($_.Exception.Message)"
+            }
+        }
+
+        foreach ($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+            $name = $key.PSChildName
+            if ($name -notmatch '^(.*)__ob_protect$') { continue }
+            $origName = $Matches[1]
+            $origPath = Join-Path $root $origName
+            if (Test-Path -LiteralPath $origPath) {
+                Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Leftover $name nao restaurado: $origName ainda existe."
+                continue
+            }
+            try {
+                Rename-Item -LiteralPath $key.PSPath -NewName $origName -ErrorAction Stop
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Uninstall original restaurado (leftover): $origName"
+            }
+            catch {
+                Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao restaurar leftover ${name}: $($_.Exception.Message)"
+            }
+        }
+    }
+}
+
+function Repair-StolenOriginalShortcuts {
+    param([Parameter(Mandatory = $true)]$Component)
+
+    $installPath = Get-ObjectProperty -Object $Component -Name 'installPath'
+    $originalExe = 'C:\Program Files (x86)\PCMflash\PCMflash.exe'
+    if (-not (Test-Path -LiteralPath $originalExe)) {
+        $originalExe = 'C:\Program Files\PCMflash\PCMflash.exe'
+    }
+    $originalExists = Test-Path -LiteralPath $originalExe
+
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        foreach ($lnkPath in (Get-PcmflashSharedShortcutPaths)) {
+            if (-not (Test-Path -LiteralPath $lnkPath)) { continue }
+            $lnk = $shell.CreateShortcut($lnkPath)
+            $target = [string]$lnk.TargetPath
+            if (-not $target -or -not $installPath) { continue }
+            if (-not (Test-PathIsUnder -Path $target -Parent $installPath)) { continue }
+
+            if ($originalExists) {
+                $origDir = Split-Path -Parent $originalExe
+                $lnk.TargetPath = $originalExe
+                $lnk.WorkingDirectory = $origDir
+                $lnk.WindowStyle = 1
+                $lnk.Description = 'PCMflash'
+                $lnk.Save()
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Atalho PCMflash devolvido ao original: $lnkPath -> $originalExe"
+            }
+            else {
+                Remove-Item -LiteralPath $lnkPath -Force -ErrorAction SilentlyContinue
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Atalho do 1.2.0 com nome do original removido: $lnkPath"
+            }
+        }
+    }
+    catch {
+        Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao devolver atalhos ao original: $($_.Exception.Message)"
+    }
+}
+
+function Restore-SiblingInnoInstall {
+    param(
+        [Parameter(Mandatory = $true)]$Component,
+        [Parameter(Mandatory = $true)]$Snapshot
+    )
+
+    if (-not $Snapshot -or -not $Snapshot.enabled) { return }
+
+    $installPath = Get-ObjectProperty -Object $Component -Name 'installPath'
+    $shortcutName = Get-PcmflashShortcutName -Component $Component
+
+    foreach ($entry in @(Get-SiblingInnoUninstallEntries -Component $Component -OursOnly)) {
+        try {
+            Set-ItemProperty -LiteralPath $entry.PSPath -Name 'DisplayName' -Value $shortcutName -ErrorAction SilentlyContinue
+            $collides = @($Snapshot.renamedKeys | Where-Object { $_.OriginalName -eq $entry.KeyName })
+            if ($collides.Count -gt 0) {
+                $newName = 'PCMflash120_is1'
+                $parent = Split-Path -Parent $entry.PSPath
+                $target = Join-Path $parent $newName
+                if ((Test-Path -LiteralPath $target) -and ($target -ne $entry.PSPath)) {
+                    Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
+                }
+                Rename-Item -LiteralPath $entry.PSPath -NewName $newName -ErrorAction Stop
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Chave Uninstall do 1.2.0 isolada: $newName (DisplayName=$shortcutName)"
+            }
+            else {
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Uninstall do 1.2.0: $($entry.KeyName) DisplayName=$shortcutName"
+            }
+        }
+        catch {
+            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao isolar chave Uninstall do 1.2.0: $($_.Exception.Message)"
+        }
+    }
+
+    foreach ($renamed in @($Snapshot.renamedKeys)) {
+        $protected = Join-Path $renamed.Parent $renamed.ProtectedName
+        $original = Join-Path $renamed.Parent $renamed.OriginalName
+        if (-not (Test-Path -LiteralPath $protected)) { continue }
+        try {
+            if (Test-Path -LiteralPath $original) {
+                $reappeared = Get-ItemProperty -LiteralPath $original -ErrorAction SilentlyContinue
+                $reappearedOurs = $false
+                if ($reappeared) {
+                    $reappearedOurs = Test-UninstallEntryIsOurs `
+                        -Component $Component `
+                        -InstallLocation ([string](Get-ObjectProperty -Object $reappeared -Name 'InstallLocation')) `
+                        -UninstallString ([string](Get-ObjectProperty -Object $reappeared -Name 'UninstallString'))
+                }
+
+                if ($reappearedOurs) {
+                    $newName = 'PCMflash120_is1'
+                    $target = Join-Path $renamed.Parent $newName
+                    if ((Test-Path -LiteralPath $target) -and ($target -ne $original)) {
+                        Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
+                    }
+                    Set-ItemProperty -LiteralPath $original -Name 'DisplayName' -Value $shortcutName -ErrorAction SilentlyContinue
+                    Rename-Item -LiteralPath $original -NewName $newName -ErrorAction Stop
+                    Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Chave 1.2.0 movida de $($renamed.OriginalName) para $newName"
+                }
+                else {
+                    Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Chave original $($renamed.OriginalName) reapareceu e nao aponta para o 1.2.0; copia protegida permanece em $($renamed.ProtectedName)."
+                    continue
+                }
+            }
+
+            Rename-Item -LiteralPath $protected -NewName $renamed.OriginalName -ErrorAction Stop
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Uninstall original restaurado: $($renamed.OriginalName) ($($renamed.InstallLocation))"
+        }
+        catch {
+            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao restaurar Uninstall $($renamed.OriginalName): $($_.Exception.Message)"
+        }
+    }
+
+    Repair-CoexistUninstallKeys -Component $Component
+
+    foreach ($renamed in @($Snapshot.appPathRenames)) {
+        $ours = Join-Path $renamed.Parent $renamed.OriginalName
+        $protected = Join-Path $renamed.Parent $renamed.ProtectedName
+        if (Test-Path -LiteralPath $ours) {
+            try {
+                Remove-Item -LiteralPath $ours -Recurse -Force -ErrorAction Stop
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "App Paths do 1.2.0 removido para nao sequestrar o PCMflash original: $ours"
+            }
+            catch {
+                Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao remover App Paths do 1.2.0: $($_.Exception.Message)"
+            }
+        }
+        if (-not (Test-Path -LiteralPath $protected)) { continue }
+        try {
+            Rename-Item -LiteralPath $protected -NewName $renamed.OriginalName -ErrorAction Stop
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "App Paths original restaurado: $ours"
+        }
+        catch {
+            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao restaurar App Paths: $($_.Exception.Message)"
+        }
+    }
+
+    foreach ($file in @($Snapshot.originalFiles)) {
+        if (-not (Test-Path -LiteralPath $file.Path)) {
+            Write-SetupLog -Level 'ERROR' -Component $Component.id -Message "PCMflash original desapareceu apos o setup: $($file.Path). Reinstale o PCMflash original do cliente."
+            continue
+        }
+        try {
+            $item = Get-Item -LiteralPath $file.Path -ErrorAction Stop
+            if ($file.Length -and ([int64]$item.Length -ne [int64]$file.Length)) {
+                Write-SetupLog -Level 'ERROR' -Component $Component.id -Message "PCMflash original alterado em $($file.Path) ($($file.Length) -> $($item.Length) bytes)."
+            }
+            else {
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "PCMflash original intacto: $($file.Path)"
+            }
+        }
+        catch {
+            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao conferir original $($file.Path): $($_.Exception.Message)"
+        }
+    }
+
+    New-PcmflashCoexistShortcut -Component $Component
+    Restore-PcmflashOriginalShortcuts -Component $Component -Snapshot $Snapshot
+}
+
+function Get-PcmflashSharedShortcutPaths {
+    return @(
+        (Join-Path $env:Public 'Desktop\PCMflash.lnk'),
+        (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\PCMflash.lnk'),
+        (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\PCMflash\PCMflash.lnk')
+    )
+}
+
+function Backup-PcmflashOriginalShortcuts {
+    param(
+        [Parameter(Mandatory = $true)]$Component,
+        [Parameter(Mandatory = $true)]$Snapshot
+    )
+
+    $installPath = Get-ObjectProperty -Object $Component -Name 'installPath'
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        foreach ($lnkPath in (Get-PcmflashSharedShortcutPaths)) {
+            if (-not (Test-Path -LiteralPath $lnkPath)) { continue }
+            $lnk = $shell.CreateShortcut($lnkPath)
+            $target = [string]$lnk.TargetPath
+            if ($target -and $installPath -and (Test-PathIsUnder -Path $target -Parent $installPath)) {
+                continue
+            }
+            [void]$Snapshot.shortcutBackups.Add(@{
+                Path        = $lnkPath
+                TargetPath  = $target
+                WorkingDir  = [string]$lnk.WorkingDirectory
+                Arguments   = [string]$lnk.Arguments
+                Description = [string]$lnk.Description
+                IconLocation = [string]$lnk.IconLocation
+            })
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Atalho original preservado: $lnkPath -> $target"
+        }
+    }
+    catch {
+        Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao copiar atalhos originais: $($_.Exception.Message)"
+    }
+}
+
+function Restore-PcmflashOriginalShortcuts {
+    param(
+        [Parameter(Mandatory = $true)]$Component,
+        [Parameter(Mandatory = $true)]$Snapshot
+    )
+
+    $installPath = Get-ObjectProperty -Object $Component -Name 'installPath'
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+
+        foreach ($backup in @($Snapshot.shortcutBackups)) {
+            $dir = Split-Path -Parent $backup.Path
+            if ($dir -and -not (Test-Path -LiteralPath $dir)) {
+                New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            }
+            $lnk = $shell.CreateShortcut($backup.Path)
+            $lnk.TargetPath = $backup.TargetPath
+            if ($backup.WorkingDir) { $lnk.WorkingDirectory = $backup.WorkingDir }
+            if ($backup.Arguments) { $lnk.Arguments = $backup.Arguments }
+            if ($backup.Description) { $lnk.Description = $backup.Description }
+            if ($backup.IconLocation) { $lnk.IconLocation = $backup.IconLocation }
+            $lnk.WindowStyle = 1
+            $lnk.Save()
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Atalho original restaurado: $($backup.Path) -> $($backup.TargetPath)"
+        }
+
+        foreach ($lnkPath in (Get-PcmflashSharedShortcutPaths)) {
+            if (-not (Test-Path -LiteralPath $lnkPath)) { continue }
+            $alreadyRestored = $false
+            foreach ($backup in @($Snapshot.shortcutBackups)) {
+                if ($backup.Path -eq $lnkPath) { $alreadyRestored = $true; break }
+            }
+            if ($alreadyRestored) { continue }
+
+            $lnk = $shell.CreateShortcut($lnkPath)
+            $target = [string]$lnk.TargetPath
+            if ($target -and $installPath -and (Test-PathIsUnder -Path $target -Parent $installPath)) {
+                Remove-Item -LiteralPath $lnkPath -Force -ErrorAction SilentlyContinue
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Atalho do Inno apontando para o 1.2.0 removido: $lnkPath (use o atalho PCMflash 1.2.0)"
+            }
+        }
+    }
+    catch {
+        Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao restaurar atalhos originais: $($_.Exception.Message)"
+    }
+}
+
+function New-PcmflashCoexistShortcut {
+    param([Parameter(Mandatory = $true)]$Component)
+
+    $installPath = Get-ObjectProperty -Object $Component -Name 'installPath'
+    if (-not $installPath) { return }
+    $exe = Join-Path $installPath 'PCMflash.exe'
+    if (-not (Test-Path -LiteralPath $exe)) {
+        Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Atalho nao criado: $exe ausente."
+        return
+    }
+
+    $shortcutName = Get-PcmflashShortcutName -Component $Component
+    $fileName = $shortcutName + '.lnk'
+    $targets = @(
+        (Join-Path $env:Public 'Desktop'),
+        (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs')
+    )
+
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        foreach ($dir in $targets) {
+            if (-not (Test-Path -LiteralPath $dir)) {
+                New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            }
+            $lnkPath = Join-Path $dir $fileName
+            $lnk = $shell.CreateShortcut($lnkPath)
+            $lnk.TargetPath = $exe
+            $lnk.WorkingDirectory = $installPath
+            $lnk.WindowStyle = 1
+            $lnk.Description = $shortcutName
+            $lnk.Save()
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Atalho criado: $lnkPath -> $exe"
+        }
+    }
+    catch {
+        Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao criar atalho: $($_.Exception.Message)"
+    }
+}
+
+function Remove-PcmflashCoexistShortcut {
+    param([Parameter(Mandatory = $true)]$Component)
+
+    $shortcutName = Get-PcmflashShortcutName -Component $Component
+    $fileName = $shortcutName + '.lnk'
+    $targets = @(
+        (Join-Path $env:Public 'Desktop'),
+        (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs')
+    )
+    foreach ($dir in $targets) {
+        $lnkPath = Join-Path $dir $fileName
+        if (Test-Path -LiteralPath $lnkPath) {
+            Remove-Item -LiteralPath $lnkPath -Force -ErrorAction SilentlyContinue
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Atalho removido: $lnkPath"
+        }
+    }
+}
+
+function Repair-PcmflashUpdateHosts {
+    param([Parameter(Mandatory = $true)]$Component)
+
+    $hostsPath = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+    if (-not (Test-Path -LiteralPath $hostsPath)) { return }
+
+    $lines = @(Get-Content -LiteralPath $hostsPath -ErrorAction SilentlyContinue)
+    if ($lines.Count -eq 0) { return }
+
+    $changed = $false
+    $newLines = foreach ($line in $lines) {
+        if ($line -match '^\s*#') { $line; continue }
+        if ($line -match '(?i)pcmflash' -and $line -match '^\s*(127\.0\.0\.1|0\.0\.0\.0|::1)\b') {
+            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Hosts bloqueava o servidor de update do PCMflash: $line"
+            $changed = $true
+            '# ob-pcmflash-setup ' + $line
+        }
+        else {
+            $line
+        }
+    }
+
+    if ($changed) {
+        $backup = Join-Path $script:SetupDataDir 'hosts.bak'
+        try {
+            if (-not (Test-Path -LiteralPath $script:SetupDataDir)) {
+                New-Item -ItemType Directory -Path $script:SetupDataDir -Force | Out-Null
+            }
+            Copy-Item -LiteralPath $hostsPath -Destination $backup -Force
+            Set-Content -LiteralPath $hostsPath -Value $newLines -Encoding ASCII
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Entradas de loopback no hosts comentadas para o dialogo de update aparecer. Backup: $backup"
+        }
+        catch {
+            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Nao foi possivel ajustar hosts: $($_.Exception.Message)"
+        }
+    }
+}
+
+function Test-PcmflashUpdateReachable {
+    param([Parameter(Mandatory = $true)]$Component)
+
+    $hosts = @('pcmflash.ru', 'www.pcmflash.ru')
+    foreach ($name in $hosts) {
+        try {
+            $addrs = @([System.Net.Dns]::GetHostAddresses($name) | ForEach-Object { $_.IPAddressToString })
+            $loopback = @($addrs | Where-Object { $_ -eq '127.0.0.1' -or $_ -eq '::1' -or $_ -eq '0.0.0.0' })
+            if ($loopback.Count -gt 0) {
+                Write-SetupLog -Level 'WARN' -Component $Component.id -Message "$name resolve para loopback ($($addrs -join ', ')). O dialogo de update nao deve aparecer."
+            }
+            else {
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "$name resolve para: $($addrs -join ', ')"
+            }
+        }
+        catch {
+            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "DNS de $name falhou: $($_.Exception.Message). Sem rede o update nao abre e a programacao pode ficar bloqueada."
+        }
+    }
+}
+
+function Remove-CoexistPcmflashInstall {
+    param([Parameter(Mandatory = $true)]$Component)
+
+    $installPath = Get-ObjectProperty -Object $Component -Name 'installPath'
+    if (-not $installPath) { return $false }
+
+    Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Rollback isolado: remove so $installPath, sem tocar no PCMflash original."
+    Stop-ComponentProcesses -Component $Component
+
+    foreach ($entry in @(Get-SiblingInnoUninstallEntries -Component $Component -OursOnly)) {
+        try {
+            Remove-Item -LiteralPath $entry.PSPath -Recurse -Force -ErrorAction Stop
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Chave Uninstall do 1.2.0 removida: $($entry.KeyName)"
+        }
+        catch {
+            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao remover Uninstall $($entry.KeyName): $($_.Exception.Message)"
+        }
+    }
+
+    Remove-PcmflashCoexistShortcut -Component $Component
+
+    $exe = Join-Path $installPath 'PCMflash.exe'
+    if (Test-Path -LiteralPath $exe) {
+        Clear-PcmflashRunAsAdministrator -ExePath $exe
+    }
+
+    if (Test-Path -LiteralPath $installPath) {
+        try {
+            Remove-Item -LiteralPath $installPath -Recurse -Force -ErrorAction Stop
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Pasta isolada removida: $installPath"
+        }
+        catch {
+            Write-SetupLog -Level 'ERROR' -Component $Component.id -Message "Falha ao remover ${installPath}: $($_.Exception.Message)"
+            return $false
+        }
+    }
+
+    return $true
+}
+
+function Clear-PcmflashRunAsAdministrator {
+    param([Parameter(Mandatory = $true)][string]$ExePath)
+
+    $views = @(
+        [Microsoft.Win32.RegistryView]::Registry64,
+        [Microsoft.Win32.RegistryView]::Registry32
+    )
+    $subKey = 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
+    foreach ($view in $views) {
+        try {
+            $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $view)
+            $key = $base.OpenSubKey($subKey, $true)
+            if ($key) {
+                $key.DeleteValue($ExePath, $false)
+                $key.Dispose()
+            }
+            $base.Dispose()
+        }
+        catch {
+        }
+    }
+}
+
+function Set-PcmflashRunAsAdministrator {
+    param([Parameter(Mandatory = $true)]$Component)
+
+    $installPath = Get-ObjectProperty -Object $Component -Name 'installPath'
+    $exeCandidates = @()
+    if ($installPath) {
+        $exeCandidates += (Join-Path $installPath 'PCMflash.exe')
+    }
+    $exePaths = @($exeCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) })
     if ($exePaths.Count -eq 0) {
-        Write-SetupLog -Level 'WARN' -Component 'pcmflash' -Message 'PCMflash.exe ausente; nao foi possivel marcar executar como administrador.'
+        Write-SetupLog -Level 'WARN' -Component 'pcmflash' -Message 'PCMflash.exe (1.2.0) ausente; nao foi possivel marcar executar como administrador.'
         return
     }
 
@@ -809,7 +1549,7 @@ function Set-PcmflashRunAsAdministrator {
     }
 
     if ($ok -gt 0) {
-        Write-SetupLog -Level 'INFO' -Component 'pcmflash' -Message 'PCMflash.exe marcado para abrir somente como administrador.'
+        Write-SetupLog -Level 'INFO' -Component 'pcmflash' -Message "PCMflash 1.2.0 marcado para abrir somente como administrador ($($exePaths -join ', '))."
     }
 }
 
@@ -945,6 +1685,11 @@ function Write-DryRunReport {
         else {
             $detectResult = Test-ComponentDetect -Component $comp
             Write-SetupLog -Level 'INFO' -Component $comp.id -Message "detect pre-execucao: $(if ($detectResult) { 'INSTALADO' } else { 'AUSENTE' })"
+        }
+
+        if (Test-CoexistEnabled -Component $comp) {
+            $coexistPath = Get-ObjectProperty -Object $comp -Name 'installPath'
+            Write-SetupLog -Level 'INFO' -Component $comp.id -Message "Coexistencia: instalaria em $coexistPath sem desinstalar o PCMflash original."
         }
     }
 
@@ -1481,7 +2226,7 @@ function Get-ValidateFailureAction {
             return 'O Inno /VERYSILENT pode sair 0 sem gravar J2534. Instale o Scanmatik pela janela e confira PassThruSupport.04.04.'
         }
         'pcmflash' {
-            return 'O Inno /VERYSILENT pode sair 0 sem criar PCMflash.exe. Instale o pcmflash-1.2.0.exe pela janela e rode o installer de novo.'
+            return 'O Inno /VERYSILENT pode sair 0 sem criar PCMflash.exe na pasta isolada. Instale o pcmflash-1.2.0.exe pela janela em C:\Program Files (x86)\PCMflash120 (nao na pasta do PCMflash original) e rode o installer de novo.'
         }
         default {
             return 'Instale o componente pela janela (nao silencioso) e execute o installer de novo.'
@@ -1767,7 +2512,12 @@ function Invoke-ComponentInstaller {
                 $silentArgs += "/DIR=$dirForInno"
             }
             Write-InnoRemnantDetail -ComponentId $Component.id -Needle $Component.id
-            Invoke-MismatchedInnoCleanup -Component $Component -TimeoutSeconds $TimeoutSeconds
+            if (Test-CoexistEnabled -Component $Component) {
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message 'Coexistencia ativa: nao desinstala PCMflash original com unins residual.'
+            }
+            else {
+                Invoke-MismatchedInnoCleanup -Component $Component -TimeoutSeconds $TimeoutSeconds
+            }
         }
         elseif ($kind -eq 'burn') {
             $vendorLog = Join-Path $script:DownloadDir "$($Component.id)-burn.log"
@@ -1784,46 +2534,59 @@ function Invoke-ComponentInstaller {
     $argLine = Get-InstallerArgumentLine -Arguments $silentArgs
     Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Executando instalador: $PackagePath $argLine (timeout ${TimeoutSeconds}s)"
 
-    $proc = Start-InstallerProcess -FilePath $PackagePath -WorkingDirectory $workDir -ArgumentLine $argLine
-
-    if ($null -eq $proc) {
-        Write-SetupLog -Level 'ERROR' -Component $Component.id -Message 'Start-Process nao retornou processo.'
-        return -1
+    $coexistSnapshot = $null
+    if ($kind -eq 'inno' -and (Test-CoexistEnabled -Component $Component)) {
+        Stop-ComponentProcesses -Component $Component
+        $coexistSnapshot = Protect-SiblingInnoInstall -Component $Component
     }
 
-    $startedAt = Get-Date
-    $finished = $proc.WaitForExit($timeoutMs)
-    if (-not $finished) {
-        Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Timeout de ${TimeoutSeconds}s. Encerrando PID $($proc.Id) ($($proc.ProcessName))."
-        try {
-            Stop-Process -Id $proc.Id -Force -ErrorAction Stop
+    try {
+        $proc = Start-InstallerProcess -FilePath $PackagePath -WorkingDirectory $workDir -ArgumentLine $argLine
+
+        if ($null -eq $proc) {
+            Write-SetupLog -Level 'ERROR' -Component $Component.id -Message 'Start-Process nao retornou processo.'
+            return -1
         }
-        catch {
-            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao encerrar instalador: $($_.Exception.Message)"
+
+        $startedAt = Get-Date
+        $finished = $proc.WaitForExit($timeoutMs)
+        if (-not $finished) {
+            Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Timeout de ${TimeoutSeconds}s. Encerrando PID $($proc.Id) ($($proc.ProcessName))."
+            try {
+                Stop-Process -Id $proc.Id -Force -ErrorAction Stop
+            }
+            catch {
+                Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Falha ao encerrar instalador: $($_.Exception.Message)"
+            }
+            Get-Process -Name $proc.ProcessName -ErrorAction SilentlyContinue | ForEach-Object {
+                if (-not $_.HasExited) {
+                    Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+                }
+            }
+            return -2
         }
-        Get-Process -Name $proc.ProcessName -ErrorAction SilentlyContinue | ForEach-Object {
-            if (-not $_.HasExited) {
-                Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+
+        $exitCode = $proc.ExitCode
+        Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Exit code do instalador: $exitCode"
+
+        if ($kind -eq 'inno' -or $kind -eq 'burn') {
+            $elapsedStub = [Math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1)
+            if ($elapsedStub -gt 0 -and $elapsedStub -lt 3) {
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "$kind stub encerrou em ${elapsedStub}s (exit $exitCode). Aguardando processo filho (/SL5 ou ._cache_)."
+            }
+            Wait-RelatedInstallerProcesses -PackagePath $PackagePath -TimeoutSeconds 60
+            if ($vendorLog) {
+                Write-InnoLogTail -ComponentId $Component.id -LogPath $vendorLog
             }
         }
-        return -2
+
+        return $exitCode
     }
-
-    $exitCode = $proc.ExitCode
-    Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Exit code do instalador: $exitCode"
-
-    if ($kind -eq 'inno' -or $kind -eq 'burn') {
-        $elapsedStub = [Math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1)
-        if ($elapsedStub -gt 0 -and $elapsedStub -lt 3) {
-            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "$kind stub encerrou em ${elapsedStub}s (exit $exitCode). Aguardando processo filho (/SL5 ou ._cache_)."
-        }
-        Wait-RelatedInstallerProcesses -PackagePath $PackagePath -TimeoutSeconds 60
-        if ($vendorLog) {
-            Write-InnoLogTail -ComponentId $Component.id -LogPath $vendorLog
+    finally {
+        if ($coexistSnapshot) {
+            Restore-SiblingInnoInstall -Component $Component -Snapshot $coexistSnapshot
         }
     }
-
-    return $exitCode
 }
 
 function Test-InstallerExitCode {
@@ -2212,6 +2975,10 @@ function Invoke-ComponentUninstall {
     }
 
     if ($kind -eq 'exe') {
+        if (Test-CoexistEnabled -Component $Component) {
+            return (Remove-CoexistPcmflashInstall -Component $Component)
+        }
+
         $exePath = $null
         if ($UninstallSpec -is [System.Collections.IDictionary] -and $UninstallSpec.Contains('path')) {
             $exePath = $UninstallSpec['path']
@@ -2451,7 +3218,14 @@ function Invoke-InstallFlow {
 
     $pcmflashSelected = @($SelectedComponents | Where-Object { $_.id -eq 'pcmflash' })
     if ($pcmflashSelected.Count -gt 0) {
-        Set-PcmflashRunAsAdministrator
+        $pcm = $pcmflashSelected[0]
+        Set-PcmflashRunAsAdministrator -Component $pcm
+        if (Test-CoexistEnabled -Component $pcm) {
+            Repair-CoexistUninstallKeys -Component $pcm
+            Repair-StolenOriginalShortcuts -Component $pcm
+            Repair-PcmflashUpdateHosts -Component $pcm
+            Test-PcmflashUpdateReachable -Component $pcm
+        }
     }
 
     Write-SetupLog -Level 'INFO' -Component 'SETUP' -Message '=== SUMARIO ==='

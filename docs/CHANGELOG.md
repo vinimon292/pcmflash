@@ -7,6 +7,16 @@ Versoes seguem entregas do Escopo §14.
 
 ## [Nao lancado]
 
+### Corrigido (2026-09-23 — coexistencia PCMflash 1.2.0 + original)
+
+- O 1.2.0 instala em `C:\Program Files (x86)\PCMflash120`, nao em `PCMflash`
+- Detect/validate deixam de aceitar o PCMflash original 1.4.x como se fosse o 1.2.0
+- Inno do 1.2.0 nao desinstala nem sobrescreve o original (AppId/App Paths ocultos durante o setup)
+- Atalho `PCMflash 1.2.0` com WorkingDirectory na pasta isolada; `/NOICONS` evita trocar o atalho original
+- Rollback remove so a pasta 120
+- Hosts com loopback em pcmflash.ru e comentado para o dialogo de update aparecer (clicar Nao)
+- Inno 1.2.0 ignora `/NOICONS` e recria o AppId `{98E986CB-...}`: o setup agora compara caminho 8.3 (`PROGRA~2`), move a chave do 1.2.0 para `PCMflash120_is1` e devolve atalho `PCMflash.lnk` ao original
+
 ### Alterado (2026-09-11 — PCMflash 1.2.0 + lista de interface)
 
 - Pacote `pcmflash-1.2.0.exe` (SHA `fcd91052...`, Inno 5.5.7, mesmos silent args). `minVersion` 1.2.0.0

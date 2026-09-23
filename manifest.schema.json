@@ -86,7 +86,9 @@
         },
         "driverInf": { "type": "string" },
         "installPath": { "type": "string" },
-        "installTimeoutSeconds": { "type": "integer", "minimum": 1 }
+        "installTimeoutSeconds": { "type": "integer", "minimum": 1 },
+        "coexistWithExisting": { "type": "boolean" },
+        "shortcutName": { "type": "string" }
       }
     },
     "installer": {

@@ -46,7 +46,9 @@ Referencia do arquivo de configuracao que liga o instalador aos pacotes de terce
 | `uninstall` | object | Sim | Metodo de reversao |
 | `pnpDevices` | object[] | Nao | Validacao hardware (interfaces) |
 | `driverInf` | string | Nao | Caminho `.inf` relativo se kind=inf |
-| `installPath` | string | Nao | Diretorio para exclusao AV |
+| `installPath` | string | Nao | Diretorio de instalacao (Inno `/DIR=` e exclusao AV) |
+| `coexistWithExisting` | bool | Nao | Se true, nao desinstala/sobrescreve outro produto com o mesmo nome (PCMflash original) |
+| `shortcutName` | string | Nao | Nome do atalho quando `coexistWithExisting` esta ativo |
 
 ---
 

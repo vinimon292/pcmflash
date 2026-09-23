@@ -4,7 +4,8 @@ PASSO A PASSO - Kit PCMflash (clientes)
 O que este kit instala
 - Driver Guardant (licenca)
 - Driver da interface (Scanmatik SM-2 e/ou Tactrix OpenPort 2.0)
-- PCMflash 1.2.0 (abre sempre como administrador)
+- PCMflash 1.2.0 (pasta isolada, atalho proprio, abre como administrador)
+- Nao substitui o PCMflash original do cliente
 
 Nao misture arquivos de kits antigos. Use sempre este ZIP completo.
 
@@ -62,8 +63,16 @@ A janela pede Enter para fechar.
 4) Conferir
 -----------
 - Conecte a interface USB.
-- Abra o PCMflash (vai pedir administrador: isso e correto).
+- Abra o atalho PCMflash 1.2.0 (Desktop ou Menu Iniciar).
+  Nao use o atalho do PCMflash original (1.4.x), se existir.
+- Na primeira abertura deve aparecer a tela de update.
+  Clique em NAO. Nao clique em Sim e nao feche so no Cancelar.
+  Depois disso o PCMflash 1.2.0 entra normal e a programacao funciona.
 - A interface deve aparecer na lista do programa.
+
+O PCMflash original do cliente (se ja existia) permanece em
+C:\Program Files (x86)\PCMflash. O 1.2.0 fica em
+C:\Program Files (x86)\PCMflash120. Os dois podem coexistir.
 
 
 Se der erro

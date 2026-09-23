@@ -149,6 +149,8 @@ pcmflash-kit\
     pcmflash-1.2.0.exe
 ```
 
+O PCMflash 1.2.0 instala em `C:\Program Files (x86)\PCMflash120` e **nao** substitui o PCMflash original em `C:\Program Files (x86)\PCMflash`. No cliente, abrir o atalho `PCMflash 1.2.0` e clicar **Nao** na tela de update.
+
 ```powershell
 .\build\build-exe.ps1
 .\scripts\preparar-kit-vm.ps1 -Destino C:\pcmflash-kit
