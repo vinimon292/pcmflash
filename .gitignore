@@ -2,6 +2,7 @@
 pcmflash-kit/
 pcmflash-kit.zip
 packages/*.exe
+packages/openport2/
 pcmflash-setup.exe
 ._cache_*
 

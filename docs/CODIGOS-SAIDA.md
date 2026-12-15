@@ -50,7 +50,7 @@ Referencia rapida para diagnostico em campo. Cada falha grava no log: codigo, co
 | Codigo | Componente / situacao |
 |:------:|----------------------|
 | 40 | grd — validate falhou |
-| 41 | tactrix ou scanmatik — validate falhou |
+| 41 | tactrix ou scanmatik — validate falhou (OpenPort: NSIS `/S` pode sair 0 antes do J2534; o kit agora espera dpinst e revalida) |
 | 42 | Dispositivo PnP Code 52 (assinatura recusada) |
 | 43 | Dispositivo PnP Code 43 (hardware/driver) |
 | 44 | Registro J2534 ausente ou orfao |

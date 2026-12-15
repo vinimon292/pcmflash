@@ -14,7 +14,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $false)]
-    [ValidateSet('tactrix', 'scanmatik', 'both')]
+    [ValidateSet('tactrix', 'scanmatik', 'scanmatik22122', 'both', 'both22122')]
     [string]$Interface,
 
     [Parameter(Mandatory = $false)]
@@ -60,17 +60,19 @@ $script:AvExclusionFailed = $false
 $script:KitRoot = $null
 
 $script:InstallExitCodes = @{
-    'grd'       = 30
-    'tactrix'   = 31
-    'scanmatik' = 32
-    'pcmflash'  = 33
+    'grd'            = 30
+    'tactrix'        = 31
+    'scanmatik'      = 32
+    'scanmatik22122' = 32
+    'pcmflash'       = 33
 }
 
 $script:ValidateExitCodes = @{
-    'grd'       = 40
-    'tactrix'   = 41
-    'scanmatik' = 41
-    'pcmflash'  = 45
+    'grd'            = 40
+    'tactrix'        = 41
+    'scanmatik'      = 41
+    'scanmatik22122' = 41
+    'pcmflash'       = 45
 }
 
 #endregion
@@ -773,6 +775,12 @@ function Get-SetupKitRoot {
     }
 
     return (Get-Location).Path
+}
+
+function Test-IsScanmatikComponent {
+    param([Parameter(Mandatory = $true)][string]$ComponentId)
+
+    return ($ComponentId -eq 'scanmatik' -or $ComponentId -eq 'scanmatik22122')
 }
 
 function Test-CoexistEnabled {
@@ -1700,6 +1708,32 @@ function Write-DryRunReport {
 
 #region Motor de predicados
 
+function Test-NativeOrWow64File {
+    param([Parameter(Mandatory = $false)][string]$Path)
+
+    if (-not $Path) { return $false }
+    if (Test-Path -LiteralPath $Path) { return $true }
+
+    $alt = $null
+    if ($Path -match '(?i)\\System32\\') {
+        $alt = $Path -replace '(?i)\\System32\\', '\SysWOW64\'
+    }
+    elseif ($Path -match '(?i)\\SysWOW64\\') {
+        $alt = $Path -replace '(?i)\\SysWOW64\\', '\System32\'
+    }
+
+    return ($alt -and (Test-Path -LiteralPath $alt))
+}
+
+function Get-J2534LibraryHint {
+    param([Parameter(Mandatory = $false)][string]$Vendor)
+
+    if (-not $Vendor) { return $null }
+    if ($Vendor -match '(?i)tactrix|openport') { return 'op20pt32.dll' }
+    if ($Vendor -match '(?i)scanmatik') { return 'smj2534.dll' }
+    return $null
+}
+
 function Test-Predicate {
     param(
         [Parameter(Mandatory = $true)]
@@ -1742,11 +1776,24 @@ function Test-Predicate {
             $filePath = $Predicate.path
             if (-not $filePath) { return $false }
 
-            $resolvedPath = $null
-            if (Test-Path -LiteralPath $filePath) {
-                $resolvedPath = $filePath
+            $candidates = @($filePath)
+            $alts = Get-ObjectProperty -Object $Predicate -Name 'alternatePaths'
+            if ($alts) {
+                $candidates += @($alts)
             }
-            else {
+
+            $resolvedPath = $null
+            foreach ($candidate in $candidates) {
+                if ($candidate -and (Test-Path -LiteralPath $candidate)) {
+                    $resolvedPath = $candidate
+                    if ($candidate -ne $filePath) {
+                        Write-SetupLog -Level 'INFO' -Component 'PREDICATE' -Message "Arquivo encontrado em caminho alternativo: $candidate"
+                    }
+                    break
+                }
+            }
+
+            if (-not $resolvedPath) {
                 $leaf = Split-Path -Leaf $filePath
                 $storeHit = Get-ChildItem -LiteralPath 'C:\Windows\System32\DriverStore\FileRepository' `
                     -Filter $leaf -Recurse -ErrorAction SilentlyContinue |
@@ -1798,11 +1845,11 @@ function Test-Predicate {
 
             try {
                 $output = & pnputil /enum-drivers 2>&1 | Out-String
-                if ($originalName) {
-                    return ($output -match [regex]::Escape($originalName))
+                if ($originalName -and ($output -match [regex]::Escape($originalName))) {
+                    return $true
                 }
-                if ($providerName) {
-                    return ($output -match [regex]::Escape($providerName))
+                if ($providerName -and ($output -match [regex]::Escape($providerName))) {
+                    return $true
                 }
             }
             catch {
@@ -1820,23 +1867,41 @@ function Test-Predicate {
                 'HKLM:\SOFTWARE\WOW6432Node\PassThruSupport.04.04',
                 'HKLM:\SOFTWARE\PassThruSupport.04.04'
             )
+            $libraryHint = Get-J2534LibraryHint -Vendor $vendor
+            $vendorPrefix = ($vendor -split ' - ')[0]
 
             foreach ($baseKey in $bases) {
-                $vendorKey = Join-Path $baseKey $vendor
-                if (-not (Test-Path -LiteralPath $vendorKey)) {
-                    continue
-                }
+                if (-not (Test-Path -LiteralPath $baseKey)) { continue }
 
-                $props = Get-ItemProperty -LiteralPath $vendorKey -ErrorAction SilentlyContinue
-                if ($null -eq $props) { continue }
+                $children = @(Get-ChildItem -LiteralPath $baseKey -ErrorAction SilentlyContinue)
+                foreach ($child in $children) {
+                    $childName = [string]$child.PSChildName
+                    $props = Get-ItemProperty -LiteralPath $child.PSPath -ErrorAction SilentlyContinue
+                    $dllPath = $null
+                    if ($props -and ($props.PSObject.Properties.Name -contains 'FunctionLibrary')) {
+                        $dllPath = [string]$props.FunctionLibrary
+                    }
 
-                $dllPath = $null
-                if ($props.PSObject.Properties.Name -contains 'FunctionLibrary') {
-                    $dllPath = [string]$props.FunctionLibrary
-                }
-                if (-not $dllPath) { continue }
-                if (Test-Path -LiteralPath $dllPath) {
-                    return $true
+                    $nameHit = ($childName -ieq $vendor) -or
+                        ($vendorPrefix -and $childName -like "*$vendorPrefix*")
+                    $libraryHit = $false
+                    if ($libraryHint -and $dllPath) {
+                        $libraryHit = ([System.IO.Path]::GetFileName($dllPath) -ieq $libraryHint)
+                    }
+
+                    if (-not $nameHit -and -not $libraryHit) {
+                        continue
+                    }
+
+                    if (Test-NativeOrWow64File -Path $dllPath) {
+                        return $true
+                    }
+                    if ($libraryHint) {
+                        $sysWow = Join-Path $env:windir 'SysWOW64'
+                        $sys32 = Join-Path $env:windir 'System32'
+                        if (Test-NativeOrWow64File -Path (Join-Path $sysWow $libraryHint)) { return $true }
+                        if (Test-NativeOrWow64File -Path (Join-Path $sys32 $libraryHint)) { return $true }
+                    }
                 }
             }
 
@@ -1898,7 +1963,7 @@ function Write-PredicateFailureDetail {
                 $props = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue
                 if (-not $props) { return }
                 $name = [string](Get-ObjectProperty -Object $props -Name 'DisplayName')
-                if (-not $name -or $name -notmatch '(?i)pcmflash|scanmatik|grd|guardant') { return }
+                if (-not $name -or $name -notmatch '(?i)pcmflash|scanmatik|grd|guardant|tactrix|openport|openecu') { return }
                 $version = Get-ObjectProperty -Object $props -Name 'DisplayVersion'
                 $location = Get-ObjectProperty -Object $props -Name 'InstallLocation'
                 Write-SetupLog -Level 'INFO' -Component $ComponentId -Message "Uninstall: $name | $version | $location"
@@ -1923,8 +1988,15 @@ function Write-PredicateFailureDetail {
         if (-not $found) {
             Write-SetupLog -Level 'WARN' -Component $ComponentId -Message 'Nenhuma chave PassThruSupport.04.04 no registro.'
         }
-        $dll = 'C:\Program Files (x86)\Scanmatik\smj2534.dll'
-        Write-SetupLog -Level 'INFO' -Component $ComponentId -Message "smj2534.dll existe: $(Test-Path -LiteralPath $dll)"
+        $dlls = @(
+            'C:\Program Files (x86)\Scanmatik\smj2534.dll',
+            'C:\WINDOWS\SysWOW64\op20pt32.dll',
+            'C:\Windows\System32\op20pt32.dll',
+            'C:\Program Files (x86)\OpenECU\OpenPort 2.0\op20pt32.dll'
+        )
+        foreach ($dll in $dlls) {
+            Write-SetupLog -Level 'INFO' -Component $ComponentId -Message "$dll existe: $(Test-Path -LiteralPath $dll)"
+        }
     }
 }
 
@@ -1937,7 +2009,10 @@ function Test-PredicateList {
         [string]$ComponentId,
 
         [Parameter(Mandatory = $true)]
-        [string]$Purpose
+        [string]$Purpose,
+
+        [Parameter(Mandatory = $false)]
+        [bool]$LogFailures = $true
     )
 
     if ($null -eq $Predicates -or $Predicates.Count -eq 0) {
@@ -1954,10 +2029,18 @@ function Test-PredicateList {
         }
 
         $result = Test-Predicate -Predicate $predicate
-        Write-SetupLog -Level 'INFO' -Component $ComponentId -Message "${Purpose}[$index] tipo=$($predicate.type): $(if ($result) { 'OK' } else { 'FALHA' })"
+        $optional = [bool](Get-ObjectProperty -Object $predicate -Name 'optional')
+        Write-SetupLog -Level 'INFO' -Component $ComponentId -Message "${Purpose}[$index] tipo=$($predicate.type): $(if ($result) { 'OK' } else { if ($optional) { 'FALHA (opcional)' } else { 'FALHA' } })"
 
         if (-not $result) {
-            Write-PredicateFailureDetail -Predicate $predicate -ComponentId $ComponentId
+            if ($LogFailures) {
+                Write-PredicateFailureDetail -Predicate $predicate -ComponentId $ComponentId
+            }
+            if ($optional) {
+                Write-SetupLog -Level 'WARN' -Component $ComponentId -Message "${Purpose}[$index] tipo=$($predicate.type) falhou e e opcional (USB/dpinst pode faltar)."
+                $index++
+                continue
+            }
             return $false
         }
 
@@ -1975,6 +2058,35 @@ function Test-ComponentDetect {
 function Test-ComponentValidate {
     param([Parameter(Mandatory = $true)]$Component)
     return (Test-PredicateList -Predicates $Component.validate -ComponentId $Component.id -Purpose 'validate')
+}
+
+function Test-ComponentValidateWithRetry {
+    param(
+        [Parameter(Mandatory = $true)]$Component,
+        [Parameter(Mandatory = $false)][int]$Attempts = 6,
+        [Parameter(Mandatory = $false)][int]$DelaySeconds = 2
+    )
+
+    for ($i = 1; $i -le $Attempts; $i++) {
+        $logThis = ($i -eq $Attempts)
+        $ok = Test-PredicateList `
+            -Predicates $Component.validate `
+            -ComponentId $Component.id `
+            -Purpose 'validate' `
+            -LogFailures $logThis
+        if ($ok) {
+            if ($i -gt 1) {
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Validate OK na tentativa $i/$Attempts."
+            }
+            return $true
+        }
+        if ($i -lt $Attempts) {
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Validate tentativa $i/$Attempts falhou; aguardando ${DelaySeconds}s (J2534/driver NSIS pode atrasar)."
+            Start-Sleep -Seconds $DelaySeconds
+        }
+    }
+
+    return $false
 }
 
 function Get-AttributedFailureExitCode {
@@ -2062,6 +2174,13 @@ function Get-PackagePath {
     if ($LocalPackageDir -and (Test-Path -LiteralPath $LocalPackageDir)) {
         $packageSource = Join-Path $LocalPackageDir $Component.file
         if (Test-Path -LiteralPath $packageSource) {
+            $kind = [string](Get-ObjectProperty -Object $Component.installer -Name 'kind')
+            if ($kind -eq 'nsis') {
+                Copy-Item -LiteralPath $packageSource -Destination $localPath -Force
+                Unblock-File -LiteralPath $localPath -ErrorAction SilentlyContinue
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "NSIS copiado para TEMP (evita OneDrive/Avast no exe original): $localPath"
+                return $localPath
+            }
             Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Usando pacote em PackageDir (sem copiar para TEMP): $packageSource"
             return $packageSource
         }
@@ -2111,15 +2230,24 @@ function Test-PackageIntegrity {
 
     $expected = $Component.sha256.ToLowerInvariant()
     $actual = Get-FileSha256 -Path $PackagePath
+    $allowed = @($expected)
+    $alts = Get-ObjectProperty -Object $Component -Name 'alternateSha256'
+    if ($alts) {
+        $allowed += @($alts | ForEach-Object { [string]$_.ToLowerInvariant() })
+    }
 
     Write-SetupLog -Level 'INFO' -Component $Component.id -Message "SHA-256 calculado: $actual"
 
-    if ($actual -ne $expected) {
+    if ($allowed -notcontains $actual) {
         Exit-Setup -ExitCode 21 `
             -Component $Component.id `
             -Stage 'integridade' `
             -Cause 'Hash SHA-256 divergente do manifesto' `
             -Action 'Baixe novamente o pacote ou atualize sha256 no manifesto.'
+    }
+
+    if ($actual -ne $expected) {
+        Write-SetupLog -Level 'INFO' -Component $Component.id -Message 'SHA bate com alternateSha256 (pacote wrapper). O setup extrai o NSIS interno.'
     }
 }
 
@@ -2225,8 +2353,14 @@ function Get-ValidateFailureAction {
         'scanmatik' {
             return 'O Inno /VERYSILENT pode sair 0 sem gravar J2534. Instale o Scanmatik pela janela e confira PassThruSupport.04.04.'
         }
+        'scanmatik22122' {
+            return 'O Inno /VERYSILENT pode sair 0 sem gravar J2534. Instale o Scanmatik 2.21.22 pela janela e confira PassThruSupport.04.04.'
+        }
         'pcmflash' {
             return 'O Inno /VERYSILENT pode sair 0 sem criar PCMflash.exe na pasta isolada. Instale o pcmflash-1.2.0.exe pela janela em C:\Program Files (x86)\PCMflash120 (nao na pasta do PCMflash original) e rode o installer de novo.'
+        }
+        'tactrix' {
+            return 'O OpenPort precisa do NSIS interno (nao do stub Synaptics). Rode o kit novo; se persistir, confira SysWOW64\op20pt32.dll e o log J2534.'
         }
         default {
             return 'Instale o componente pela janela (nao silencioso) e execute o installer de novo.'
@@ -2249,10 +2383,16 @@ function Wait-RelatedInstallerProcesses {
 
     do {
         $matches = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-            $_.CommandLine -and (
-                $_.CommandLine -like "*$exeName*" -or
-                $_.CommandLine -like "*$cacheName*" -or
-                $_.CommandLine -like '* /SL5=*'
+            $name = [string]$_.Name
+            $cmd = [string]$_.CommandLine
+            if ($name -match '(?i)^(dpinst|dpinst64|dpinst32)\.exe$') { return $true }
+            if ($name -match '(?i)openport') { return $true }
+            if (-not $cmd) { return $false }
+            return (
+                $cmd -like "*$exeName*" -or
+                $cmd -like "*$cacheName*" -or
+                $cmd -like '* /SL5=*' -or
+                $cmd -match '(?i)op20pt32|openport2'
             )
         })
         if ($matches.Count -eq 0) {
@@ -2320,7 +2460,7 @@ function Invoke-MismatchedInnoCleanup {
     }
 
     $want = $installPath.TrimEnd('\')
-    $needle = [regex]::Escape($Component.id)
+    $needle = Get-UninstallNamePattern -ComponentId $Component.id
     $roots = @(
         'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
         'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
@@ -2414,6 +2554,280 @@ function Get-DosShortPath {
     return $Path
 }
 
+function Convert-RvaToFileOffset {
+    param(
+        [Parameter(Mandatory = $true)][byte[]]$Bytes,
+        [Parameter(Mandatory = $true)][int]$Rva,
+        [Parameter(Mandatory = $true)]$Sections
+    )
+
+    foreach ($s in $Sections) {
+        $span = [Math]::Max($s.VirtualSize, $s.SizeOfRawData)
+        if ($Rva -ge $s.VirtualAddress -and $Rva -lt ($s.VirtualAddress + $span)) {
+            return [int]($s.PointerToRawData + ($Rva - $s.VirtualAddress))
+        }
+    }
+
+    return -1
+}
+
+function Get-PeResourceDirectoryEntries {
+    param(
+        [Parameter(Mandatory = $true)][byte[]]$Bytes,
+        [Parameter(Mandatory = $true)][int]$DirOff
+    )
+
+    $named = [BitConverter]::ToUInt16($Bytes, $DirOff + 12)
+    $ids = [BitConverter]::ToUInt16($Bytes, $DirOff + 14)
+    $list = @()
+    $n = $named + $ids
+    for ($i = 0; $i -lt $n; $i++) {
+        $e = $DirOff + 16 + ($i * 8)
+        $list += [pscustomobject]@{
+            NameOrId     = [BitConverter]::ToUInt32($Bytes, $e)
+            OffsetToData = [BitConverter]::ToUInt32($Bytes, $e + 4)
+        }
+    }
+    return $list
+}
+
+function Export-PeNamedRcdata {
+    param(
+        [Parameter(Mandatory = $true)][string]$PePath,
+        [Parameter(Mandatory = $true)][string]$ResourceName,
+        [Parameter(Mandatory = $true)][string]$DestinationPath
+    )
+
+    $bytes = [IO.File]::ReadAllBytes($PePath)
+    if ($bytes.Length -lt 64 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) {
+        return $false
+    }
+
+    $eLfanew = [BitConverter]::ToInt32($bytes, 0x3C)
+    if ($eLfanew -lt 0 -or ($eLfanew + 24) -ge $bytes.Length) {
+        return $false
+    }
+    if ([BitConverter]::ToUInt32($bytes, $eLfanew) -ne 0x4550) {
+        return $false
+    }
+
+    $coff = $eLfanew + 4
+    $numSections = [BitConverter]::ToUInt16($bytes, $coff + 2)
+    $optSize = [BitConverter]::ToUInt16($bytes, $coff + 16)
+    $opt = $coff + 20
+    $magic = [BitConverter]::ToUInt16($bytes, $opt)
+    $ddOff = if ($magic -eq 0x20B) { $opt + 112 } else { $opt + 96 }
+    $resRva = [BitConverter]::ToUInt32($bytes, $ddOff + 16)
+    if ($resRva -eq 0) {
+        return $false
+    }
+
+    $secOff = $opt + $optSize
+    $sections = @()
+    for ($i = 0; $i -lt $numSections; $i++) {
+        $o = $secOff + ($i * 40)
+        $sections += [pscustomobject]@{
+            VirtualAddress    = [BitConverter]::ToUInt32($bytes, $o + 12)
+            VirtualSize       = [BitConverter]::ToUInt32($bytes, $o + 8)
+            SizeOfRawData     = [BitConverter]::ToUInt32($bytes, $o + 16)
+            PointerToRawData  = [BitConverter]::ToUInt32($bytes, $o + 20)
+        }
+    }
+
+    $resOff = Convert-RvaToFileOffset -Bytes $bytes -Rva $resRva -Sections $sections
+    if ($resOff -lt 0) {
+        return $false
+    }
+
+    foreach ($typeEnt in (Get-PeResourceDirectoryEntries -Bytes $bytes -DirOff $resOff)) {
+        $isRcdata = ($typeEnt.NameOrId -eq 10)
+        if (($typeEnt.NameOrId -band 0x80000000) -ne 0) {
+            $strRva = $resRva + ($typeEnt.NameOrId -band 0x7FFFFFFF)
+            $strOff = Convert-RvaToFileOffset -Bytes $bytes -Rva $strRva -Sections $sections
+            if ($strOff -ge 0) {
+                $len = [BitConverter]::ToUInt16($bytes, $strOff)
+                $typeName = [Text.Encoding]::Unicode.GetString($bytes, $strOff + 2, $len * 2)
+                if ($typeName -ieq 'RCDATA') { $isRcdata = $true }
+            }
+        }
+        if (-not $isRcdata) { continue }
+        if (($typeEnt.OffsetToData -band 0x80000000) -eq 0) { continue }
+
+        $nameDirOff = $resOff + ($typeEnt.OffsetToData -band 0x7FFFFFFF)
+        foreach ($nameEnt in (Get-PeResourceDirectoryEntries -Bytes $bytes -DirOff $nameDirOff)) {
+            $nm = [string]$nameEnt.NameOrId
+            if (($nameEnt.NameOrId -band 0x80000000) -ne 0) {
+                $strRva = $resRva + ($nameEnt.NameOrId -band 0x7FFFFFFF)
+                $strOff = Convert-RvaToFileOffset -Bytes $bytes -Rva $strRva -Sections $sections
+                if ($strOff -ge 0) {
+                    $len = [BitConverter]::ToUInt16($bytes, $strOff)
+                    $nm = [Text.Encoding]::Unicode.GetString($bytes, $strOff + 2, $len * 2)
+                }
+            }
+            if ($nm -ne $ResourceName) { continue }
+            if (($nameEnt.OffsetToData -band 0x80000000) -eq 0) { continue }
+
+            $langDirOff = $resOff + ($nameEnt.OffsetToData -band 0x7FFFFFFF)
+            $langEnts = @(Get-PeResourceDirectoryEntries -Bytes $bytes -DirOff $langDirOff)
+            if ($langEnts.Count -eq 0) { continue }
+
+            $dataOffField = $langEnts[0].OffsetToData
+            $dataEntOff = if (($dataOffField -band 0x80000000) -ne 0) {
+                $resOff + ($dataOffField -band 0x7FFFFFFF)
+            }
+            else {
+                $resOff + $dataOffField
+            }
+
+            $dataRva = [BitConverter]::ToUInt32($bytes, $dataEntOff)
+            $dataSize = [BitConverter]::ToUInt32($bytes, $dataEntOff + 4)
+            $fileOff = Convert-RvaToFileOffset -Bytes $bytes -Rva $dataRva -Sections $sections
+            if ($fileOff -lt 0 -or ($fileOff + $dataSize) -gt $bytes.Length) {
+                return $false
+            }
+
+            $dir = Split-Path -Parent $DestinationPath
+            if ($dir -and -not (Test-Path -LiteralPath $dir)) {
+                New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            }
+            $fs = [IO.File]::Create($DestinationPath)
+            $fs.Write($bytes, $fileOff, [int]$dataSize)
+            $fs.Close()
+            return $true
+        }
+    }
+
+    return $false
+}
+
+function Resolve-NsisLaunchPath {
+    param(
+        [Parameter(Mandatory = $true)]$Component,
+        [Parameter(Mandatory = $true)][string]$PackagePath
+    )
+
+    if (-not (Test-Path -LiteralPath $PackagePath)) {
+        return $PackagePath
+    }
+
+    $vi = [Diagnostics.FileVersionInfo]::GetVersionInfo($PackagePath)
+    $desc = [string]$vi.FileDescription
+    $prod = [string]$vi.ProductName
+    $co = [string]$vi.CompanyName
+    Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Pacote: $desc | $prod | $co"
+
+    $isWrapper = ($desc -match '(?i)synaptics') -or ($prod -match '(?i)synaptics') -or ($co -match '(?i)synaptics')
+    if (-not $isWrapper) {
+        return $PackagePath
+    }
+
+    $destDir = if ($script:DownloadDir) { $script:DownloadDir } else { [IO.Path]::GetTempPath() }
+    $innerPath = Join-Path $destDir "$($Component.id)-nsis-inner.exe"
+    Write-SetupLog -Level 'WARN' -Component $Component.id -Message "Pacote e stub Synaptics (nao NSIS). Extraindo instalador interno EXERESX."
+    if (-not (Export-PeNamedRcdata -PePath $PackagePath -ResourceName 'EXERESX' -DestinationPath $innerPath)) {
+        Write-SetupLog -Level 'ERROR' -Component $Component.id -Message 'Falha ao extrair NSIS interno do stub.'
+        return $PackagePath
+    }
+
+    Unblock-File -LiteralPath $innerPath -ErrorAction SilentlyContinue
+    $innerVi = [Diagnostics.FileVersionInfo]::GetVersionInfo($innerPath)
+    Write-SetupLog -Level 'INFO' -Component $Component.id -Message "NSIS interno: $($innerVi.FileDescription) $($innerVi.FileVersion) ($innerPath)"
+    return $innerPath
+}
+
+function Set-J2534VendorKey {
+    param(
+        [Parameter(Mandatory = $true)][string]$Vendor,
+        [Parameter(Mandatory = $true)][string]$DllPath,
+        [Parameter(Mandatory = $true)][string]$ComponentId
+    )
+
+    $bases = @(
+        'HKLM:\SOFTWARE\WOW6432Node\PassThruSupport.04.04',
+        'HKLM:\SOFTWARE\PassThruSupport.04.04'
+    )
+
+    foreach ($base in $bases) {
+        if (-not (Test-Path -LiteralPath $base)) {
+            New-Item -Path $base -Force | Out-Null
+        }
+        $key = Join-Path $base $Vendor
+        if (-not (Test-Path -LiteralPath $key)) {
+            New-Item -Path $key -Force | Out-Null
+        }
+        New-ItemProperty -LiteralPath $key -Name 'Name' -Value 'OpenPort 2.0 J2534 ISO/CAN/VPW/PWM' -PropertyType String -Force | Out-Null
+        New-ItemProperty -LiteralPath $key -Name 'Vendor' -Value 'Tactrix Inc.' -PropertyType String -Force | Out-Null
+        New-ItemProperty -LiteralPath $key -Name 'FunctionLibrary' -Value $DllPath -PropertyType String -Force | Out-Null
+        New-ItemProperty -LiteralPath $key -Name 'ConfigApplication' -Value '' -PropertyType String -Force | Out-Null
+        foreach ($flag in @('CAN', 'ISO9141', 'ISO14230', 'ISO15765')) {
+            New-ItemProperty -LiteralPath $key -Name $flag -Value 1 -PropertyType DWord -Force | Out-Null
+        }
+        Write-SetupLog -Level 'INFO' -Component $ComponentId -Message "J2534 gravado: $key -> $DllPath"
+    }
+}
+
+function Install-TactrixPassThruFallback {
+    param(
+        [Parameter(Mandatory = $true)]$Component,
+        [Parameter(Mandatory = $false)][string[]]$PayloadRoots = @()
+    )
+
+    $installPath = Get-ObjectProperty -Object $Component -Name 'installPath'
+    $dllName = 'op20pt32.dll'
+    $sysWowDll = Join-Path $env:windir "SysWOW64\$dllName"
+    $search = @()
+    if ($installPath) {
+        $search += $installPath
+        $search += (Join-Path $installPath 'drivers\openport 2.0')
+        $search += (Join-Path $installPath 'drivers\OpenPort 2.0')
+    }
+    foreach ($root in @($PayloadRoots)) {
+        if ($root) { $search += $root }
+    }
+
+    $dllSrc = $null
+    $infSrc = $null
+    foreach ($dir in $search) {
+        if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { continue }
+        $dllHit = Join-Path $dir $dllName
+        $infHit = Join-Path $dir 'openport2.inf'
+        if (-not $dllSrc -and (Test-Path -LiteralPath $dllHit)) { $dllSrc = $dllHit }
+        if (-not $infSrc -and (Test-Path -LiteralPath $infHit)) { $infSrc = $infHit }
+    }
+
+    if (-not $dllSrc) {
+        Write-SetupLog -Level 'WARN' -Component $Component.id -Message 'Fallback Tactrix: op20pt32.dll nao encontrado em INSTDIR nem no payload do kit.'
+        return
+    }
+
+    if ($installPath) {
+        if (-not (Test-Path -LiteralPath $installPath)) {
+            New-Item -ItemType Directory -Path $installPath -Force | Out-Null
+        }
+        $destInst = Join-Path $installPath $dllName
+        if (-not (Test-Path -LiteralPath $destInst)) {
+            Copy-Item -LiteralPath $dllSrc -Destination $destInst -Force
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Fallback: copiou DLL para $destInst"
+        }
+    }
+
+    if (-not (Test-Path -LiteralPath $sysWowDll)) {
+        Copy-Item -LiteralPath $dllSrc -Destination $sysWowDll -Force
+        Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Fallback: copiou DLL para $sysWowDll"
+    }
+    else {
+        Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Fallback: $sysWowDll ja existe."
+    }
+
+    $vendor = 'Tactrix Inc. - OpenPort 2.0 J2534 ISO/CAN/VPW/PWM'
+    Set-J2534VendorKey -Vendor $vendor -DllPath $sysWowDll -ComponentId $Component.id
+
+    if ($infSrc) {
+        Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Fallback: pnputil no INF $infSrc"
+        Invoke-DriverInstall -Component $Component -InfPath $infSrc -TimeoutSeconds 120
+    }
+}
+
 function Get-InstallerArgumentLine {
     param([Parameter(Mandatory = $false)][string[]]$Arguments)
 
@@ -2421,21 +2835,32 @@ function Get-InstallerArgumentLine {
         return ''
     }
 
-    $parts = foreach ($arg in $Arguments) {
+    $normal = @()
+    $dArg = $null
+    foreach ($arg in $Arguments) {
         if ($null -eq $arg -or $arg -eq '') { continue }
-        if ($arg -match '^(/(?:DIR|LOG)=)(.*)$') {
+        if ($arg -match '^(/(?:D)=)(.*)$') {
+            $value = $Matches[2].Trim('"')
+            $dArg = '/D=' + $value
+        }
+        elseif ($arg -match '^(/(?:DIR|LOG)=)(.*)$') {
             $prefix = $Matches[1]
             $value = $Matches[2].Trim('"')
             if ($value -match '\s') {
-                '{0}"{1}"' -f $prefix, $value
+                $normal += ('{0}"{1}"' -f $prefix, $value)
             }
             else {
-                $prefix + $value
+                $normal += ($prefix + $value)
             }
         }
         else {
-            $arg
+            $normal += $arg
         }
+    }
+
+    $parts = $normal
+    if ($dArg) {
+        $parts += $dArg
     }
 
     return ($parts -join ' ')
@@ -2511,7 +2936,7 @@ function Invoke-ComponentInstaller {
                 Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Inno /DIR=$dirForInno (alvo $installPath)"
                 $silentArgs += "/DIR=$dirForInno"
             }
-            Write-InnoRemnantDetail -ComponentId $Component.id -Needle $Component.id
+            Write-InnoRemnantDetail -ComponentId $Component.id -Needle (Get-UninstallNamePattern -ComponentId $Component.id)
             if (Test-CoexistEnabled -Component $Component) {
                 Write-SetupLog -Level 'INFO' -Component $Component.id -Message 'Coexistencia ativa: nao desinstala PCMflash original com unins residual.'
             }
@@ -2523,16 +2948,27 @@ function Invoke-ComponentInstaller {
             $vendorLog = Join-Path $script:DownloadDir "$($Component.id)-burn.log"
             $silentArgs += "/log:$vendorLog"
         }
+        elseif ($kind -eq 'nsis') {
+            Write-SetupLog -Level 'INFO' -Component $Component.id -Message 'NSIS: /S sem /D= (INSTDIR padrao do vendor).'
+        }
     }
 
-    $workDir = Split-Path -Parent $PackagePath
+    $launchPath = $PackagePath
+    if ($kind -eq 'nsis') {
+        $launchPath = Resolve-NsisLaunchPath -Component $Component -PackagePath $PackagePath
+    }
+
+    $workDir = Split-Path -Parent $launchPath
     if ($kind -eq 'inno' -and $script:DownloadDir) {
+        $workDir = $script:DownloadDir
+    }
+    elseif ($kind -eq 'nsis' -and $script:DownloadDir) {
         $workDir = $script:DownloadDir
     }
     $timeoutMs = [Math]::Max(1000, $TimeoutSeconds * 1000)
 
     $argLine = Get-InstallerArgumentLine -Arguments $silentArgs
-    Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Executando instalador: $PackagePath $argLine (timeout ${TimeoutSeconds}s)"
+    Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Executando instalador: $launchPath $argLine (timeout ${TimeoutSeconds}s)"
 
     $coexistSnapshot = $null
     if ($kind -eq 'inno' -and (Test-CoexistEnabled -Component $Component)) {
@@ -2541,7 +2977,7 @@ function Invoke-ComponentInstaller {
     }
 
     try {
-        $proc = Start-InstallerProcess -FilePath $PackagePath -WorkingDirectory $workDir -ArgumentLine $argLine
+        $proc = Start-InstallerProcess -FilePath $launchPath -WorkingDirectory $workDir -ArgumentLine $argLine
 
         if ($null -eq $proc) {
             Write-SetupLog -Level 'ERROR' -Component $Component.id -Message 'Start-Process nao retornou processo.'
@@ -2569,12 +3005,16 @@ function Invoke-ComponentInstaller {
         $exitCode = $proc.ExitCode
         Write-SetupLog -Level 'INFO' -Component $Component.id -Message "Exit code do instalador: $exitCode"
 
-        if ($kind -eq 'inno' -or $kind -eq 'burn') {
+        if ($kind -eq 'inno' -or $kind -eq 'burn' -or $kind -eq 'nsis') {
             $elapsedStub = [Math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1)
             if ($elapsedStub -gt 0 -and $elapsedStub -lt 3) {
-                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "$kind stub encerrou em ${elapsedStub}s (exit $exitCode). Aguardando processo filho (/SL5 ou ._cache_)."
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message "$kind stub encerrou em ${elapsedStub}s (exit $exitCode). Aguardando processo filho."
             }
-            Wait-RelatedInstallerProcesses -PackagePath $PackagePath -TimeoutSeconds 60
+            Wait-RelatedInstallerProcesses -PackagePath $launchPath -TimeoutSeconds 120
+            if ($kind -eq 'nsis') {
+                Write-SetupLog -Level 'INFO' -Component $Component.id -Message 'NSIS: pausa de 3s para dpinst/J2534 publicar arquivos.'
+                Start-Sleep -Seconds 3
+            }
             if ($vendorLog) {
                 Write-InnoLogTail -ComponentId $Component.id -LogPath $vendorLog
             }
@@ -2761,7 +3201,7 @@ function Test-IntegratedJ2534Validation {
         $SelectedComponents
     )
 
-    $interfaceComponents = @($SelectedComponents | Where-Object { $_.id -in @('tactrix', 'scanmatik') })
+    $interfaceComponents = @($SelectedComponents | Where-Object { $_.id -eq 'tactrix' -or (Test-IsScanmatikComponent -ComponentId $_.id) })
 
     foreach ($comp in $interfaceComponents) {
         $j2534Predicates = @($comp.validate | Where-Object { $_.type -eq 'j2534' })
@@ -2798,7 +3238,7 @@ function Test-IntegratedValidation {
     Test-IntegratedJ2534Validation -SelectedComponents $SelectedComponents | Out-Null
 
     foreach ($comp in $SelectedComponents) {
-        if ($comp.id -in @('tactrix', 'scanmatik')) {
+        if ($comp.id -eq 'tactrix' -or (Test-IsScanmatikComponent -ComponentId $comp.id)) {
             Test-PnpDeviceValidation -Component $comp | Out-Null
         }
     }
@@ -2814,6 +3254,7 @@ function Get-UninstallNamePattern {
     switch ($ComponentId) {
         'grd' { return 'guardant' }
         'scanmatik' { return 'scanmatik' }
+        'scanmatik22122' { return 'scanmatik' }
         'pcmflash' { return 'pcmflash' }
         'tactrix' { return 'tactrix|openport' }
         default { return [regex]::Escape($ComponentId) }
@@ -3180,7 +3621,26 @@ function Invoke-InstallFlow {
 
         Install-Component -Component $component -PackagePath $packagePath
 
-        if (-not (Test-ComponentValidate -Component $component)) {
+        if ($component.id -eq 'tactrix') {
+            $payloadRoots = @()
+            $payloadName = Get-ObjectProperty -Object $component -Name 'payloadDir'
+            if (-not $payloadName) { $payloadName = 'openport2' }
+            if ($PackageDir) {
+                $payloadRoots += (Join-Path $PackageDir $payloadName)
+            }
+            Install-TactrixPassThruFallback -Component $component -PayloadRoots $payloadRoots
+        }
+
+        $nsisKind = [string](Get-ObjectProperty -Object $component.installer -Name 'kind')
+        $validateOk = $false
+        if ($nsisKind -eq 'nsis') {
+            $validateOk = Test-ComponentValidateWithRetry -Component $component
+        }
+        else {
+            $validateOk = Test-ComponentValidate -Component $component
+        }
+
+        if (-not $validateOk) {
             $repairArgs = Get-ObjectProperty -Object $component.installer -Name 'repairArgs'
             if ($repairArgs) {
                 Write-SetupLog -Level 'WARN' -Component $component.id -Message "Validate falhou apos /install (exit 0 e comum quando o Burn ja esta registrado). Tentando repair..."
@@ -3189,7 +3649,7 @@ function Invoke-InstallFlow {
                 Write-SetupLog -Level 'INFO' -Component $component.id -Message "Exit code do repair: $repairExit"
             }
 
-            if (-not (Test-ComponentValidate -Component $component)) {
+            if (-not (Test-ComponentValidateWithRetry -Component $component -Attempts 3 -DelaySeconds 2)) {
                 $validateExit = $script:ValidateExitCodes[$component.id]
                 if (-not $validateExit) { $validateExit = 40 }
                 Exit-Setup -ExitCode $validateExit `
@@ -3251,7 +3711,7 @@ function Show-InterfacePicker {
 
     $form = New-Object System.Windows.Forms.Form
     $form.Text = 'PCMflash Setup'
-    $form.Size = New-Object System.Drawing.Size(440, 300)
+    $form.Size = New-Object System.Drawing.Size(500, 380)
     $form.StartPosition = 'CenterScreen'
     $form.FormBorderStyle = 'FixedDialog'
     $form.MaximizeBox = $false
@@ -3260,26 +3720,28 @@ function Show-InterfacePicker {
     $label = New-Object System.Windows.Forms.Label
     $label.Text = 'Escolha a interface J2534 para instalar:'
     $label.Location = New-Object System.Drawing.Point(16, 16)
-    $label.Size = New-Object System.Drawing.Size(400, 24)
+    $label.Size = New-Object System.Drawing.Size(460, 24)
 
     $list = New-Object System.Windows.Forms.ListBox
     $list.Location = New-Object System.Drawing.Point(16, 48)
-    $list.Size = New-Object System.Drawing.Size(390, 140)
+    $list.Size = New-Object System.Drawing.Size(450, 210)
     $list.Font = New-Object System.Drawing.Font('Segoe UI', 11)
-    [void]$list.Items.Add('Scanmatik (SM-2 USB)')
+    [void]$list.Items.Add('Scanmatik 2.21.21 (SM-2 USB)')
+    [void]$list.Items.Add('Scanmatik 2.21.22 (SM-2 USB atualizado)')
     [void]$list.Items.Add('Tactrix (OpenPort 2.0)')
-    [void]$list.Items.Add('Ambos (Scanmatik + Tactrix)')
+    [void]$list.Items.Add('Ambos (Scanmatik 2.21.21 + Tactrix)')
+    [void]$list.Items.Add('Ambos (Scanmatik 2.21.22 + Tactrix)')
     $list.SelectedIndex = 0
 
     $ok = New-Object System.Windows.Forms.Button
     $ok.Text = 'Continuar'
-    $ok.Location = New-Object System.Drawing.Point(210, 210)
+    $ok.Location = New-Object System.Drawing.Point(270, 280)
     $ok.Size = New-Object System.Drawing.Size(95, 30)
     $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
 
     $cancel = New-Object System.Windows.Forms.Button
     $cancel.Text = 'Cancelar'
-    $cancel.Location = New-Object System.Drawing.Point(311, 210)
+    $cancel.Location = New-Object System.Drawing.Point(371, 280)
     $cancel.Size = New-Object System.Drawing.Size(95, 30)
     $cancel.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
 
@@ -3296,8 +3758,10 @@ function Show-InterfacePicker {
 
     switch ($list.SelectedIndex) {
         0 { return 'scanmatik' }
-        1 { return 'tactrix' }
-        2 { return 'both' }
+        1 { return 'scanmatik22122' }
+        2 { return 'tactrix' }
+        3 { return 'both' }
+        4 { return 'both22122' }
         default { return 'scanmatik' }
     }
 }
@@ -3356,7 +3820,7 @@ try {
             Exit-Setup -ExitCode 11 `
                 -Stage 'parametros' `
                 -Cause 'Nenhuma interface escolhida na lista' `
-                -Action 'Execute de novo e selecione Scanmatik, Tactrix ou Ambos.'
+                -Action 'Execute de novo e selecione Scanmatik 2.21.21, 2.21.22, Tactrix ou Ambos.'
         }
         $Interface = $picked
         Write-SetupLog -Level 'INFO' -Component 'SETUP' -Message "Interface escolhida na lista: $Interface"

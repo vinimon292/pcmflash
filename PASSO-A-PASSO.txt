@@ -49,9 +49,11 @@ Se aparecer "O Windows protegeu o computador":
 -----------------------
 Na lista, selecione UMA opcao e clique Continuar:
 
-- Scanmatik (SM-2 USB)     = a maioria dos PCs
+- Scanmatik 2.21.21 (SM-2 USB) = a maioria dos PCs
+- Scanmatik 2.21.22 (SM-2 USB atualizado) = interfaces Scanmatik desatualizadas
 - Tactrix (OpenPort 2.0)   = so se usar Tactrix
-- Ambos                    = so se o PC usa as DUAS interfaces
+- Ambos (2.21.21 + Tactrix) = PC usa as DUAS interfaces
+- Ambos (2.21.22 + Tactrix) = as DUAS, com Scanmatik atualizado
 
 Espere terminar. No final aparece === SUMARIO ===
 - INSTALLED = instalou agora
@@ -82,6 +84,9 @@ Codigo 21  = arquivo da pasta packages esta errado. Extraia o ZIP de novo
              por cima de C:\pcmflash-kit (nao copie um exe solto).
 Codigo 12  = manifesto nao encontrado. A pasta tem que ser C:\pcmflash-kit
              com manifest.json e packages\ lado a lado.
+Codigo 41  = Tactrix/Scanmatik: J2534 ou DLL nao apareceu.
+             Extraia este ZIP de novo (kit antigo tinha stub que nao instalava).
+             Prefira C:\pcmflash-kit, nao pasta do OneDrive. Envie o log.
 
 Log da instalacao:
 C:\ProgramData\OficinaBinaria\pcmflash-setup\

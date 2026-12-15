@@ -7,6 +7,28 @@ Versoes seguem entregas do Escopo §14.
 
 ## [Nao lancado]
 
+### Corrigido (2026-11-30 — Tactrix stub Synaptics / exit 41)
+
+- O `openport2_setup_1024820.exe` do kit era um stub "Synaptics Pointing Device Driver" que ignora `/S` e sai 0 em <1s sem copiar DLL nem J2534
+- O kit agora leva o NSIS interno da Tactrix (1.02.0.4820, SHA `a7ec421c...`); stub antigo ainda e aceito via `alternateSha256` e extraido em TEMP
+- `/D=` foi removido do NSIS (INSTDIR padrao do vendor)
+- NSIS e copiado para TEMP (OneDrive/Avast nao travam o exe)
+- Fallback grava `op20pt32.dll` em SysWOW64, chave `PassThruSupport.04.04` e `pnputil` do payload `packages/openport2` mesmo sem USB
+
+### Corrigido (2026-10-15 — Tactrix validate exit 41)
+
+- NSIS `/S` do OpenPort podia sair 0 antes do dpinst/J2534; o setup agora espera filhos (`dpinst`/`openport`) e revalida com retry
+- Predicado `j2534` aceita FunctionLibrary em SysWOW64/System32 (WOW64) e vendor Tactrix com nome proximo
+- `openport2.inf` no validate do tactrix e opcional: sem USB o dpinst pode nao publicar o INF e isso nao e mais exit 41
+- Arquivo `op20pt32.dll` tambem e procurado em System32 e na pasta OpenECU
+- NSIS recebe `/D=` por ultimo (caminho 8.3), igual ao Inno `/DIR=`
+
+### Adicionado (2026-10-01 — Scanmatik 2.21.22 como opcao)
+
+- Pacote `Scanmatik_2.21.22_Setup.exe` (SHA `1b9ef21b...`) no manifesto, AppId `Scanmatik_is1`
+- Lista do setup: Scanmatik 2.21.21, Scanmatik 2.21.22 (interfaces desatualizadas), Tactrix, Ambos 2.21.21 e Ambos 2.21.22
+- Detect do 2.21.22 usa `DisplayVersion=2.21.22` na chave Uninstall; 2.21.21 instalado nao faz SKIPPED dessa opcao
+
 ### Corrigido (2026-09-23 — coexistencia PCMflash 1.2.0 + original)
 
 - O 1.2.0 instala em `C:\Program Files (x86)\PCMflash120`, nao em `PCMflash`

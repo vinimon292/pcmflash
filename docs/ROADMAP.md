@@ -71,7 +71,8 @@ Enquanto a VM nao estiver pronta, A3 nesta bancada (nao instala):
 
 ### Prioridade 4 — Tactrix + both (A12)
 
-Silent args NSIS `/S` preenchidos (strings no exe). Uninstall ainda TODO (sem entrada no registro nesta bancada).
+Silent args NSIS `/S` preenchidos. Uninstall: `OpenECU\OpenPort 2.0\uninstall.exe /S`.
+Validate apos `/S` endurecido em 2026-10-15 (espera dpinst, retry, J2534 WOW64, `openport2.inf` opcional).
 
 ---
 

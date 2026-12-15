@@ -56,17 +56,22 @@
       "properties": {
         "id": {
           "type": "string",
-          "enum": ["grd", "scanmatik", "tactrix", "pcmflash"]
+          "enum": ["grd", "scanmatik", "scanmatik22122", "tactrix", "pcmflash"]
         },
         "displayName": { "type": "string" },
         "file": { "type": "string" },
         "sha256": { "type": "string" },
+        "alternateSha256": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "payloadDir": { "type": "string" },
         "order": { "type": "integer", "minimum": 1 },
         "requiredFor": {
           "type": "array",
           "items": {
             "type": "string",
-            "enum": ["tactrix", "scanmatik", "both"]
+            "enum": ["tactrix", "scanmatik", "scanmatik22122", "both", "both22122"]
           },
           "minItems": 1
         },
@@ -132,7 +137,12 @@
         "state": { "type": "string" },
         "originalName": { "type": "string" },
         "providerName": { "type": "string" },
-        "vendor": { "type": "string" }
+        "vendor": { "type": "string" },
+        "alternatePaths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "optional": { "type": "boolean" }
       }
     },
     "uninstall": {

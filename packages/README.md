@@ -26,7 +26,9 @@ Quando `sourceUri` ainda nao estiver definido, `-PackageDir` evita download remo
 |---------|------------|
 | GrdDrivers.exe | grd |
 | Scanmatik_2.21.21_Setup.exe | scanmatik |
+| Scanmatik_2.21.22_Setup.exe | scanmatik22122 |
 | pcmflash-1.2.0.exe | pcmflash |
-| openport2_setup_1024820.exe | tactrix |
+| openport2_setup_1024820.exe | tactrix (NSIS Tactrix, nao o stub Synaptics) |
+| openport2\ | payload fallback (op20pt32.dll, inf, cat, sys) |
 
 SHA-256 de cada arquivo esta em `manifest.json`.

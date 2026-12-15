@@ -12,7 +12,7 @@
       "file": "GrdDrivers.exe",
       "sha256": "6e1bad895d4ec3c0b6bd76f8325a1dca165da303a6a14d79892c6b1aa410f94e",
       "order": 1,
-      "requiredFor": ["tactrix", "scanmatik", "both"],
+      "requiredFor": ["tactrix", "scanmatik", "scanmatik22122", "both", "both22122"],
       "installer": {
         "kind": "burn",
         "silentArgs": ["/quiet", "/norestart"],
@@ -72,12 +72,59 @@
       ]
     },
     {
+      "id": "scanmatik22122",
+      "displayName": "Scanmatik 2.21.22",
+      "file": "Scanmatik_2.21.22_Setup.exe",
+      "sha256": "1b9ef21bd91feaa9dbf1bfb6ddd109182b554f034591ae60fef129c658ae00ef",
+      "order": 2,
+      "requiredFor": ["scanmatik22122", "both22122"],
+      "installPath": "C:\\Program Files (x86)\\Scanmatik",
+      "installer": {
+        "kind": "inno",
+        "silentArgs": ["/SP-", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
+        "successExitCodes": [0],
+        "rebootExitCodes": [3010]
+      },
+      "detect": [
+        {
+          "type": "registry",
+          "path": "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Scanmatik_is1",
+          "name": "DisplayVersion",
+          "expectedValue": "2.21.22"
+        }
+      ],
+      "validate": [
+        { "type": "j2534", "vendor": "Scanmatik - SM2 USB" },
+        { "type": "driver", "originalName": "smusb.inf" },
+        { "type": "file", "path": "C:\\Program Files (x86)\\Scanmatik\\smj2534.dll" },
+        {
+          "type": "registry",
+          "path": "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Scanmatik_is1",
+          "name": "DisplayVersion",
+          "expectedValue": "2.21.22"
+        }
+      ],
+      "uninstall": {
+        "kind": "exe",
+        "path": "C:\\Program Files (x86)\\Scanmatik\\unins000.exe",
+        "args": ["/SILENT"]
+      },
+      "pnpDevices": [
+        { "hardwareId": "USB\\VID_20A2&PID_0001", "optional": true }
+      ]
+    },
+    {
       "id": "tactrix",
       "displayName": "Openport2 setup",
       "file": "openport2_setup_1024820.exe",
-      "sha256": "9e51d8706ad1dd7cc40c86aa633834b83c9184034df86a4fb0f5af73e6d85d89",
+      "sha256": "a7ec421c0e9a74c15458437b3a6cc4ca86dd293d4d9cef995944e8bd30002a8e",
+      "alternateSha256": [
+        "9e51d8706ad1dd7cc40c86aa633834b83c9184034df86a4fb0f5af73e6d85d89"
+      ],
+      "payloadDir": "openport2",
       "order": 2,
-      "requiredFor": ["tactrix", "both"],
+      "requiredFor": ["tactrix", "both", "both22122"],
+      "installPath": "C:\\Program Files (x86)\\OpenECU\\OpenPort 2.0",
       "installer": {
         "kind": "nsis",
         "silentArgs": ["/S"],
@@ -86,12 +133,26 @@
       },
       "detect": [
         { "type": "j2534", "vendor": "Tactrix Inc. - OpenPort 2.0 J2534 ISO/CAN/VPW/PWM" },
-        { "type": "file", "path": "C:\\WINDOWS\\SysWOW64\\op20pt32.dll" }
+        {
+          "type": "file",
+          "path": "C:\\WINDOWS\\SysWOW64\\op20pt32.dll",
+          "alternatePaths": [
+            "C:\\Windows\\System32\\op20pt32.dll",
+            "C:\\Program Files (x86)\\OpenECU\\OpenPort 2.0\\op20pt32.dll"
+          ]
+        }
       ],
       "validate": [
         { "type": "j2534", "vendor": "Tactrix Inc. - OpenPort 2.0 J2534 ISO/CAN/VPW/PWM" },
-        { "type": "driver", "originalName": "openport2.inf" },
-        { "type": "file", "path": "C:\\WINDOWS\\SysWOW64\\op20pt32.dll" }
+        { "type": "driver", "originalName": "openport2.inf", "providerName": "Tactrix Inc.", "optional": true },
+        {
+          "type": "file",
+          "path": "C:\\WINDOWS\\SysWOW64\\op20pt32.dll",
+          "alternatePaths": [
+            "C:\\Windows\\System32\\op20pt32.dll",
+            "C:\\Program Files (x86)\\OpenECU\\OpenPort 2.0\\op20pt32.dll"
+          ]
+        }
       ],
       "uninstall": {
         "kind": "exe",
@@ -108,7 +169,7 @@
       "file": "pcmflash-1.2.0.exe",
       "sha256": "fcd910520385ec34d09e18de246b18623a918672bf4fac7a5ebd2cef024092e7",
       "order": 3,
-      "requiredFor": ["tactrix", "scanmatik", "both"],
+      "requiredFor": ["tactrix", "scanmatik", "scanmatik22122", "both", "both22122"],
       "installPath": "C:\\Program Files (x86)\\PCMflash120",
       "coexistWithExisting": true,
       "shortcutName": "PCMflash 1.2.0",

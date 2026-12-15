@@ -146,6 +146,7 @@ pcmflash-kit\
   packages\
     GrdDrivers.exe
     Scanmatik_2.21.21_Setup.exe
+    Scanmatik_2.21.22_Setup.exe
     pcmflash-1.2.0.exe
 ```
 

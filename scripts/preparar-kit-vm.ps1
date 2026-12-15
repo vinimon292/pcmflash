@@ -42,6 +42,21 @@ foreach ($comp in $manifest.components) {
     if (Test-Path -LiteralPath $srcPkg) {
         Copy-Item -LiteralPath $srcPkg -Destination (Join-Path $pkgDest $comp.file) -Force
     }
+    $payloadName = $null
+    if ($comp.PSObject.Properties.Name -contains 'payloadDir') {
+        $payloadName = [string]$comp.payloadDir
+    }
+    if ($payloadName) {
+        $payloadSrc = Join-Path $packages $payloadName
+        if (Test-Path -LiteralPath $payloadSrc) {
+            $payloadDest = Join-Path $pkgDest $payloadName
+            if (Test-Path -LiteralPath $payloadDest) {
+                Remove-Item -LiteralPath $payloadDest -Recurse -Force
+            }
+            Copy-Item -LiteralPath $payloadSrc -Destination $payloadDest -Recurse -Force
+            Write-Host "Incluiu payload $payloadName"
+        }
+    }
 }
 
 $exeSrc = Join-Path $root 'pcmflash-setup.exe'
@@ -101,6 +116,14 @@ if ((Test-Path -LiteralPath $localKit) -and ((Resolve-Path -LiteralPath $localKi
         if (Test-Path -LiteralPath $src) {
             Copy-Item -LiteralPath $src -Destination (Join-Path $localKit $name) -Force
         }
+    }
+    $srcPkg = Join-Path $Destino 'packages'
+    $dstPkg = Join-Path $localKit 'packages'
+    if (Test-Path -LiteralPath $srcPkg) {
+        if (-not (Test-Path -LiteralPath $dstPkg)) {
+            New-Item -ItemType Directory -Path $dstPkg -Force | Out-Null
+        }
+        Copy-Item -LiteralPath (Join-Path $srcPkg '*') -Destination $dstPkg -Recurse -Force
     }
     Write-Host "Tambem atualizou a pasta local: $localKit"
 }
